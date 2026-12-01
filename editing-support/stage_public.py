@@ -11,6 +11,7 @@ so the staged copy never silently keeps the private wording.
 """
 import argparse
 import pathlib
+import re
 import shutil
 import sys
 
@@ -44,9 +45,14 @@ def main(src, dst, wip=False):
         p = dst / name
         s = p.read_text()
         for old, new in subs:
-            if old not in s:
-                sys.exit(f'{name}: expected text not found: {old!r}')
-            s = s.replace(old, new)
+            if old in s:
+                s = s.replace(old, new)
+            else:
+                # Pandoc wraps HTML lines at ~72 columns; match across line breaks while still failing if absent.
+                pat = r'\s+'.join(re.escape(tok) for tok in old.split())
+                s, n = re.subn(pat, lambda _: new, s)
+                if not n:
+                    sys.exit(f'{name}: expected text not found: {old!r}')
         p.write_text(s)
     if wip:
         for p in [dst / 'index.html', dst / 'guide.html', dst / 'about.html', dst / 'downloads' / 'index.html']:
@@ -61,7 +67,7 @@ def main(src, dst, wip=False):
                  and 'private' in p.read_text().lower()]
     if leftovers:
         sys.exit(f'"private" still appears in: {leftovers}')
-    if '"wording"' in (dst / 'data' / 'suggestions.json').read_text() or list(dst.rglob('drafts-all-routes.zip')):
+    if '"wording":' in (dst / 'data' / 'suggestions.json').read_text() or list(dst.rglob('drafts-all-routes.zip')):
         sys.exit('draft wording found in the staged copy')
     print(dst)
 

@@ -45,6 +45,10 @@ def article_texts(pk):
     return norm('\n'.join(parts))
 
 
+def _doi_slug(doi):
+    return re.sub(r'[^a-zA-Z0-9]+', '_', doi.lower()).strip('_')
+
+
 def source_texts(pk):
     out = {}
     recs = [pk['original']['source']] + [r['source'] for r in pk['replications']]
@@ -52,6 +56,9 @@ def source_texts(pk):
         text = s.get('abstract') or ''
         if s.get('fulltext_path'):
             text += '\n' + (RUN / s['fulltext_path']).read_text(errors='replace')
+            reading = RUN / 'cache' / 'fulltext_reading' / f"{_doi_slug(s['doi'])}.txt"
+            if reading.exists():
+                text += '\n' + reading.read_text(errors='replace')
         out[s['doi'].lower()] = (norm(text), s['evidence_level'])
     for r in pk.get('secondary_checked', []):  # reviews the pipeline checked, with text where obtained
         text = (RUN / r['text_path']).read_text(errors='replace') if r.get('text_path') else ''

@@ -197,7 +197,7 @@ def try_pdf(rec, url):
         tmp = CACHE / 'pdf' / f"{slug(rec['doi'])}.pdf"
         tmp.parent.mkdir(parents=True, exist_ok=True)
         tmp.write_bytes(body)
-        text = subprocess.run(['pdftotext', '-layout', str(tmp), '-'], capture_output=True, text=True,
+        text = subprocess.run(['pdftotext', str(tmp), '-'], capture_output=True, text=True,
                               timeout=120).stdout
         save_fulltext(rec, text, f'open-access PDF via OpenAlex best_oa_location ({url})')
     except Exception as e:

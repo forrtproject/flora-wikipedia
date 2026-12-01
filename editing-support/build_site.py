@@ -27,7 +27,7 @@ from write_about import about_md
 HERE = pathlib.Path(__file__).resolve().parent
 ROUTE_LABEL = {k: 'Claude' for k in ('claude', 'claude_ft', 'claude_v4', 'claude_v41', 'claude_v5a', 'claude_v5b',
                                      'claude_v6a', 'claude_v6b')}
-ROUTE_LABEL.update(codex='Codex', agy='Gemini', orchestrator='Claude')
+ROUTE_LABEL.update(codex='Codex', agy='Gemini', agy_v6a='Gemini', agy_v6b='Gemini', orchestrator='Claude')
 LEVEL = {'metadata_only': 0, 'abstract': 1, 'full_text': 2}
 
 
@@ -212,6 +212,7 @@ def build_items(assignment=None):
         review = load_json(review_dir / f'{cid}.json')
         final = apply_review(draft, review)
         errors, warnings = check(final, pk)
+        mark_truncated_quotes(final, pk)
         meta = load_json(RUN / 'drafts' / route / f'{cid}.meta.json', {})
         ft_note = (load_json(RUN / 'ft-skill' / 'card_notes.json', {}) or {}).get(cid)
         best = max([e['evidence_level'] for e in final['evidence_used']] or ['metadata_only'], key=LEVEL.get)
@@ -668,6 +669,88 @@ def prepare_cards(cards):
             c['suggestion'] = say_wikipedia_article(c['suggestion'])
         if c['two_run']:
             c['two_run']['other']['rationale'] = say_wikipedia_article(c['two_run']['other']['rationale'])
+
+
+# Incomplete-sentence / column-cut safeguard (issue #23): detect excerpts cut off mid-word or mid-clause,
+# typically caused by two-column PDF extraction with `pdftotext -layout`.
+_DANGLING_END = re.compile(
+    r'(?:\b(?:a|an|the|of|to|in|on|at|for|with|by|from|as|into|onto|upon|through|about|between|among|under|over|'
+    r'against|during|within|without|across|behind|beyond|near|per|via|than|that|which|who|whom|whose|what|'
+    r'whether|while|where|when|because|although|though|if|unless|until|since|before|after|and|or|but|nor|so|'
+    r'is|are|was|were|be|been|being|am|have|has|had|do|does|did|can|could|may|might|must|shall|should|will|would|'
+    r'they|them|their|we|us|our|he|him|his|she|her|it|its|this|these|those|my|your|'
+    r'not|no|such|both|either|neither|each|every|some|any|all|many|much|more|most|few|other|another|'
+    r'very|rather|quite|also|only|even|still|already|almost|nearly|especially|particularly|specifically|'
+    r'determining|showing|indicating|suggesting|finding|using|including|involving|having|making|taking|giving|'
+    r'south|north|east|west|new|united))$',
+    re.I
+)
+_TERMINAL_PUNCT = re.compile(r'[.!?…]["”’\')\]]*$')
+
+
+def _unbalanced(text, lo, hi):
+    depth = 0
+    for ch in text:
+        if ch == lo:
+            depth += 1
+        elif ch == hi:
+            depth -= 1
+            if depth < 0:
+                return True
+    return depth != 0
+
+
+def excerpt_truncated(text, source_text=''):
+    """True when a quoted excerpt looks cut off mid-word or mid-sentence."""
+    s = re.sub(r'\s+', ' ', (text or '')).strip()
+    if not s:
+        return False
+    if re.search(r'[A-Za-z]-$', s) or re.search(r'[,;:]$', s):
+        return True
+    if not _TERMINAL_PUNCT.search(s):
+        if _unbalanced(s, '(', ')') or _unbalanced(s, '[', ']'):
+            return True
+        if _DANGLING_END.search(s):
+            return True
+    if source_text:
+        pool = re.sub(r'-\s*\n\s*', '', source_text)
+        pat = r'\s+'.join(re.escape(tok) for tok in s.split())
+        m = re.search(pat, pool)
+        if m:
+            if m.start() > 0 and pool[m.start() - 1].isalpha():
+                return True  # starts mid-word (e.g. "tion rates were...")
+            if m.end() < len(pool) and pool[m.end()].isalpha():
+                return True  # ends mid-word (e.g. "We recruited 41 un")
+    return False
+
+
+def _raw_sources(pk):
+    """Map lower-cased DOI to raw source text (abstract + cached fulltext/reading text) for boundary checks."""
+    out = {}
+    for s in [pk['original']['source']] + [r['source'] for r in pk['replications']]:
+        parts = [s.get('abstract') or '']
+        if s.get('fulltext_path'):
+            p = RUN / s['fulltext_path']
+            if p.exists():
+                parts.append(p.read_text(errors='replace'))
+            reading = RUN / 'cache' / 'fulltext_reading' / (re.sub(r'[^a-zA-Z0-9]+', '_', s['doi'].lower()).strip('_') + '.txt')
+            if reading.exists():
+                parts.append(reading.read_text(errors='replace'))
+        out[s['doi'].lower()] = '\n'.join(parts)
+    return out
+
+
+def mark_truncated_quotes(suggestion, pk):
+    """Flag truncated excerpts/quotes in place so the UI can warn readers to check the source directly."""
+    srcs = _raw_sources(pk)
+    for e in suggestion.get('evidence_used', []):
+        q = e.get('excerpt') or ''
+        if q and excerpt_truncated(q, srcs.get((e.get('doi') or '').lower(), '')):
+            e['truncated'] = True
+    for v in suggestion.get('verifications', []):
+        q = v.get('quote') or ''
+        if q and excerpt_truncated(q, srcs.get((v.get('source') or '').lower(), '')):
+            v['truncated'] = True
 
 
 def pandoc(md, html_out, title):
