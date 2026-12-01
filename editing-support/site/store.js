@@ -13,6 +13,7 @@ const Store = (() => {
   const shared = (demo || !!(cfg.url && cfg.anonKey)) && (params.get('cards') || 'current') === 'current';
   const PFX = demo ? 'flora-demo:' : 'flora-en-edit-proto:';
   const ME_KEY = PFX + 'me';
+  const FLAGS_KEY = PFX + 'ai-flags';
   const get = k => { try { return localStorage.getItem(k); } catch { return null; } };
   const set = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* not stored */ } };
   const getJSON = (k, d) => { try { return JSON.parse(get(k)) ?? d; } catch { return d; } };
@@ -114,9 +115,64 @@ const Store = (() => {
   const mine = async () => { const who = me(); return who ? attempt(() => rpc('my_reviews', {p_reviewer_id: who.reviewer_id})) : {ok: false}; };
   const claim = async (pageId, on) => attempt(() => rpc('set_claim', {p_reviewer_id: me().reviewer_id, p_page_id: pageId, p_on: on}));
 
+  // Delete the caller's saved review (issue #10). Serialised with push() for the same page so an in-flight
+  // save can never overwrite a delete. Removes the local record and draft only once the server confirms.
+  function deleteReview(pageId, who = me()) {
+    if (!shared) return Promise.resolve({ok: true, local: true});
+    if (!who) return Promise.resolve({ok: false, error: 'not signed in'});
+    const qk = PFX + `u:${who.public_id}:unsynced`;
+    return serial(`${PFX}send:${who.public_id}:${pageId}`, async () => {
+      const r = await attempt(() => rpc('delete_review', {p_reviewer_id: who.reviewer_id, p_page_id: pageId}));
+      if (r.ok) {
+        const q = getJSON(qk, {});
+        if (pageId in q) { delete q[pageId]; set(qk, Object.keys(q).length ? JSON.stringify(q) : null); }
+        set(nsFor(who) + 'page:' + pageId, null);
+        set(nsFor(who) + 'page:' + pageId + ':draft', null);
+      }
+      return r;
+    });
+  }
+
+  // Inline "This doesn't seem right" flags on AI interpretations (issue #24). Works without sign-in;
+  // kept locally first so offline/browser-only flagging works and unsynced flags retry when connected.
+  const allFlags = () => { const v = getJSON(FLAGS_KEY, []); return Array.isArray(v) ? v : []; };
+  const saveFlags = rows => set(FLAGS_KEY, rows.length ? JSON.stringify(rows.slice(-500)) : null);
+  const flagsForPage = pageId => new Set(allFlags().filter(f => f.page_id === pageId).map(f => f.section_key));
+  async function flagAI(pageId, sectionKey, note = '') {
+    const sec = String(sectionKey || '').trim().slice(0, 120);
+    const txt = String(note || '').trim().slice(0, 500) || null;
+    const rid = shared ? (me()?.reviewer_id || null) : null;
+    const entry = {id: Math.random().toString(36).slice(2) + Date.now().toString(36), page_id: pageId,
+      section_key: sec, note: txt, reviewer_id: rid, created_at: new Date().toISOString(), synced: !shared};
+    const rows = allFlags();
+    rows.push(entry);
+    saveFlags(rows);
+    if (!shared) return {ok: true, local: true};
+    const r = await attempt(() => rpc('flag_ai_interpretation', {p_page_id: pageId, p_section_key: sec, p_note: txt, p_reviewer_id: rid}));
+    if (r.ok) {
+      const cur = allFlags().map(x => x.id === entry.id ? {...x, synced: true} : x);
+      saveFlags(cur);
+      return {ok: true, synced: true};
+    }
+    return {ok: false, local: true, error: r.error};
+  }
+  async function flushFlags() {
+    if (!shared) return 0;
+    let sent = 0;
+    for (const f of allFlags().filter(x => !x.synced)) {
+      const r = await attempt(() => rpc('flag_ai_interpretation', {p_page_id: f.page_id, p_section_key: f.section_key,
+        p_note: f.note || null, p_reviewer_id: f.reviewer_id || null}));
+      if (!r.ok) break;
+      saveFlags(allFlags().map(x => x.id === f.id ? {...x, synced: true} : x));
+      sent++;
+    }
+    return sent;
+  }
+
   const forPage = id => ({reviews: board.reviews.filter(r => r.page_id === id), claims: board.claims.filter(c => c.page_id === id)});
 
-  return {shared, demo, prefix: PFX, meKey: ME_KEY, ns, nsFor, me, signIn, register, signOut, refresh, push, queue, flush, pending, mine, claim, forPage,
+  return {shared, demo, prefix: PFX, meKey: ME_KEY, ns, nsFor, me, signIn, register, signOut, refresh, push, deleteReview,
+    queue, flush, pending, mine, claim, flagAI, flagsForPage, flushFlags, forPage,
     status: () => ({online, lastError})};
 })();
 
@@ -135,7 +191,7 @@ const Demo = (() => {
     const rec = (p, dec, outcome, notes, h) => ({page_id: p.page_id, page_title: p.page.title, reviewed_revision_id: p.page.frozen_revid,
       items: Object.fromEntries(p.items.map(it => [it.card_id, dec])), other_fix_done: false, draft_usefulness: 'useful', notes, outcome, updated_at: ago(h)});
     const [a, b, c, d] = pages;
-    db = {reviewers: people, reviews: [], claims: []};
+    db = {reviewers: people, reviews: [], claims: [], ai_flags: []};
     const rv = (who, p, dec, outcome, notes, h) => db.reviews.push({page_id: p.page_id, reviewer_id: who,
       record: {...rec(p, dec, outcome, notes, h), reviewer: who.slice(0, 2)}, updated_at: ago(h)});
     if (a) rv('AB#1001', a, 'edit', 'done', 'Added one attributed sentence on the 2012 replication to the Criticism section.', 5);
@@ -167,6 +223,22 @@ const Demo = (() => {
       db.claims = db.claims.filter(x => !(x.page_id === p_page_id && x.reviewer_id === r.reviewer_id));
       save(db); return t;
     },
+    delete_review({p_reviewer_id, p_page_id}) {
+      const r = who(p_reviewer_id), before = db.reviews.length;
+      db.reviews = db.reviews.filter(x => !(x.page_id === p_page_id && x.reviewer_id === r.reviewer_id));
+      save(db); return db.reviews.length < before;
+    },
+    flag_ai_interpretation({p_page_id, p_section_key, p_note, p_reviewer_id}) {
+      const sec = String(p_section_key || '').trim();
+      if (!sec || sec.length > 120 || !/^[A-Za-z0-9._:/-]+$/.test(sec)) throw new Error('invalid section key');
+      const txt = String(p_note || '').trim() || null;
+      if (txt && txt.length > 500) throw new Error('note too long');
+      const r = p_reviewer_id ? who(p_reviewer_id) : null;
+      const t = now();
+      db.ai_flags ||= [];
+      db.ai_flags.push({page_id: p_page_id, section_key: sec, note: txt, reviewer_id: r ? r.reviewer_id : null, created_at: t});
+      save(db); return t;
+    },
     set_claim({p_reviewer_id, p_page_id, p_on}) {
       const r = who(p_reviewer_id);
       db.claims = db.claims.filter(x => !(x.page_id === p_page_id && x.reviewer_id === r.reviewer_id));
@@ -182,7 +254,7 @@ const Demo = (() => {
     my_reviews({p_reviewer_id}) { const r = who(p_reviewer_id); return db.reviews.filter(x => x.reviewer_id === r.reviewer_id).map(x => ({...x.record, updated_at: x.updated_at})); },
   };
   return {
-    init(pages) { db = load(); if (!db) seed(pages); },
+    init(pages) { db = load(); if (!db) seed(pages); else { db.ai_flags ||= []; } },
     async call(name, args) { await new Promise(r => setTimeout(r, 80)); return JSON.parse(JSON.stringify(fns[name](args))); },
   };
 })();

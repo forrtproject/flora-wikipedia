@@ -50,15 +50,29 @@ create table if not exists claims (
   primary key (page_id, reviewer_id)
 );
 
+-- Inline flags on AI-generated interpretation blocks (issue #24). Works without signing in;
+-- reviewer_id is stored when signed in and null otherwise.
+create table if not exists ai_flags (
+  id          bigserial primary key,
+  page_id     text not null check (page_id ~ '^[0-9]{1,12}$'),
+  section_key text not null check (length(section_key) between 1 and 160),
+  note        text check (note is null or length(note) <= 1000),
+  reviewer_id text references reviewers on delete set null,
+  created_at  timestamptz not null default now()
+);
+create index if not exists ai_flags_page_idx on ai_flags (page_id, created_at desc);
+
 alter table pages     enable row level security;
 alter table reviewers enable row level security;
 alter table reviews   enable row level security;
 alter table claims    enable row level security;
-revoke all on pages, reviewers, reviews, claims from anon, authenticated;
+alter table ai_flags  enable row level security;
+revoke all on pages, reviewers, reviews, claims, ai_flags from anon, authenticated;
+revoke all on sequence ai_flags_id_seq from anon, authenticated;
 
 -- Caps that bound what a script holding the public key can do.
 create or replace function _limits() returns jsonb language sql immutable as
-$$ select '{"reviewers": 300, "record_bytes": 20000}'::jsonb $$;
+$$ select '{"reviewers": 300, "record_bytes": 20000, "ai_flags": 5000, "ai_flag_note_chars": 500, "ai_flag_section_chars": 120}'::jsonb $$;
 
 create or replace function _who(p_reviewer_id text) returns text
 language plpgsql stable security definer set search_path = public as $$
@@ -131,6 +145,47 @@ begin
   return now_ts;
 end $$;
 
+-- Delete the caller's saved review for one page (issue #10). Returns true if a review was removed.
+create or replace function delete_review(p_reviewer_id text, p_page_id text) returns boolean
+language plpgsql volatile security definer set search_path = public as $$
+declare me text := _who(p_reviewer_id); n int;
+begin
+  perform _page(p_page_id);
+  delete from reviews where page_id = p_page_id and reviewer_id = me;
+  get diagnostics n = row_count;
+  return n > 0;
+end $$;
+
+-- Flag an AI-generated interpretation block ("This doesn't seem right", issue #24).
+-- Does not require sign-in: reviewer_id is validated and attached when provided, else null.
+create or replace function flag_ai_interpretation(
+  p_page_id text,
+  p_section_key text,
+  p_note text default null,
+  p_reviewer_id text default null
+) returns timestamptz
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  sec text := trim(coalesce(p_section_key, ''));
+  txt text := nullif(trim(coalesce(p_note, '')), '');
+  me  text := null;
+  now_ts timestamptz := now();
+begin
+  perform _page(p_page_id);
+  if sec = '' or length(sec) > (_limits()->>'ai_flag_section_chars')::int or sec !~ '^[A-Za-z0-9._:/-]+$' then
+    raise exception 'invalid section key' using errcode = '22023'; end if;
+  if txt is not null and length(txt) > (_limits()->>'ai_flag_note_chars')::int then
+    raise exception 'note too long' using errcode = '22023'; end if;
+  if nullif(trim(coalesce(p_reviewer_id, '')), '') is not null then
+    me := _who(p_reviewer_id);
+  end if;
+  if (select count(*) from ai_flags) >= (_limits()->>'ai_flags')::int then
+    raise exception 'flag limit reached' using errcode = '53400'; end if;
+  insert into ai_flags (page_id, section_key, note, reviewer_id, created_at)
+  values (p_page_id, sec, txt, me, now_ts);
+  return now_ts;
+end $$;
+
 create or replace function set_claim(p_reviewer_id text, p_page_id text, p_on boolean) returns void
 language plpgsql volatile security definer set search_path = public as $$
 declare me text := _who(p_reviewer_id);
@@ -165,4 +220,5 @@ $$;
 
 revoke execute on function _who(text), _page(text), _limits() from public, anon, authenticated;
 grant execute on function register_reviewer(text, text, int), sign_in(text), save_review(text, text, jsonb),
+  delete_review(text, text), flag_ai_interpretation(text, text, text, text),
   set_claim(text, text, boolean), board(), my_reviews(text) to anon, authenticated;

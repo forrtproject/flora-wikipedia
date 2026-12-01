@@ -512,3 +512,49 @@ body.cards-compare .detail > .cmp { max-width: none; }
 .mine-id .new-id summary { cursor: pointer; color: var(--accent); }
 .mine-id .rid { font-family: ui-monospace, monospace; }
 .mine-id #id-msg:empty { display: none; }
+
+/* ---------- Issues #10, #23, #24: delete review, right-aligned CTA, snapshot highlight, truncation, AI flags, card tour ---------- */
+button.danger { color: var(--bad); border-color: #e6b8b8; background: #fff; }
+button.danger:hover { background: var(--bad-soft); border-color: var(--bad); }
+
+/* Push "Record your review ↓" toward the top-right of the sticky card header (#23) */
+.card-bar { align-items: center; }
+.card-bar nav { flex: 1; align-items: center; }
+.card-bar .tour-replay { font-size: .82rem; color: var(--muted); }
+.card-bar .tour-replay:hover { color: var(--accent); }
+.card-bar .to-record { margin-left: auto; font-weight: 700; padding: .2rem .75rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent); text-decoration: none; white-space: nowrap; }
+.card-bar .to-record:hover { background: var(--accent); color: #fff; }
+
+/* Prominent highlight for the Wikipedia snapshot passage inside Surrounding text (#23) */
+mark.snapshot-hit { background: #fff0a8; color: inherit; padding: .04em .16em; border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+
+/* Truncated / incomplete excerpt safeguard (#23) */
+.trunc-note { margin: .25rem 0 .45rem; font-size: .82rem; color: var(--warn); background: var(--warn-soft); border-radius: 8px; padding: .3rem .6rem; }
+.trunc-note .badge { margin-right: .3rem; }
+
+/* Subtle inline "This doesn't seem right" flag button + compact popover (#24) */
+.ai-flag-row { margin: .2rem 0 0; }
+.desk-match { margin-bottom: .15rem; }
+.desk-match-flag { margin: 0 0 .55rem; }
+.ai-flag { display: inline-block; max-width: 100%; vertical-align: baseline; }
+.ai-flag:has(.ai-flag-pop) { display: block; width: 100%; }
+.ai-flag-btn { font-size: .78rem; font-style: italic; color: var(--muted); text-decoration-color: #c5c8d6; }
+.ai-flag-btn:hover { color: var(--bad); text-decoration-color: var(--bad); }
+.ai-flag-done { font-size: .78rem; color: var(--ok); font-weight: 600; }
+.ai-flag-pop { display: flex; flex-wrap: wrap; gap: .35rem .5rem; align-items: center; margin-top: .35rem; padding: .45rem .6rem; background: #fafafd; border: 1px solid #d5d7e6; border-radius: 10px; max-width: 100%; }
+.ai-flag-pop .ai-flag-note { flex: 1 1 14rem; min-width: 0; max-width: 100%; font: inherit; font-size: .84rem; padding: .28rem .55rem; border: 1px solid #d5d7e6; border-radius: 6px; background: #fff; }
+.ai-flag-pop .ai-flag-actions { display: inline-flex; gap: .4rem; align-items: center; flex-shrink: 0; }
+.ai-flag-pop button[type=submit] { font-size: .8rem; padding: .22rem .7rem; min-height: 28px; }
+
+/* Lightweight first-card spotlight/popover tour (#23) */
+.tour-backdrop { position: fixed; inset: 0; z-index: 19; background: transparent; }
+.tour-spot { position: fixed; z-index: 20; pointer-events: none; border-radius: 10px; box-shadow: 0 0 0 9999px rgba(15, 25, 45, .44), 0 0 0 3px #f0b429; transition: top .15s, left .15s, width .15s, height .15s; }
+.tour-pop { position: fixed; z-index: 21; width: min(360px, calc(100vw - 24px)); background: #fff; color: var(--ink); border-radius: 14px; padding: .9rem 1.05rem; box-shadow: 0 12px 36px rgba(15, 25, 45, .28); border: 1px solid var(--line); }
+.tour-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.tour-x { border: 0; background: none; color: var(--muted); padding: .1rem .35rem; min-height: 0; font-size: .95rem; }
+.tour-x:hover { color: var(--ink); background: var(--bg); }
+.tour-title { font-family: var(--serif); font-weight: 600; font-size: 1.05rem; margin: .25rem 0 .3rem; }
+.tour-body { font-size: .9rem; margin: 0 0 .7rem; line-height: 1.48; }
+.tour-actions { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.tour-actions .row { display: flex; gap: .4rem; }
+@media (prefers-reduced-motion: reduce) { .tour-spot { transition: none; } }

@@ -8,6 +8,7 @@ const ANON = Store.prefix + 'page:';
 let LS = Store.ns() + 'page:';
 const setNamespace = () => { LS = Store.ns() + 'page:'; };
 const WELCOME_KEY = 'flora-en-edit-proto:welcome-hidden';
+const TOUR_KEY = 'flora-en-edit-proto:card-tour-done';
 
 // Plain-language labels for the model's controlled vocabulary.
 const ACTION = {
@@ -265,15 +266,73 @@ function withRefs(quote, occs) {
   }
   return esc(quote);
 }
-function highlight(text, quotes) {
-  let h = markRefs(text);
-  for (const q of quotes) {
-    const e = esc(q.trim());
-    if (e.length >= 40 && h.includes(e)) h = h.replace(e, `<mark class="claim">${e}</mark>`);
+// Highlight the Wikipedia snapshot passage (prominently) and any other claim quotes inside raw passage text,
+// ignoring inline [FOCAL REF:...] / [PAIRED REF:...] / [ref:...] markers when matching so citations inside a
+// sentence never prevent highlighting (#23).
+function highlight(text, quotes, snapshotLead = '') {
+  const raw = String(text ?? '');
+  const ws = c => /\s/.test(c);
+  const at = [];
+  let plain = '';
+  for (let i = 0; i < raw.length; i++) {
+    if (raw[i] === '[') {
+      const m = raw.slice(i).match(/^\[(FOCAL REF|PAIRED REF|ref):[^\]]*\]/);
+      if (m) { i += m[0].length - 1; continue; }
+    }
+    if (ws(raw[i])) { if (!plain.length || plain.endsWith(' ')) continue; plain += ' '; } else plain += raw[i];
+    at.push(i);
   }
-  return h;
+  const plainLow = plain.toLowerCase();
+  const spans = [];
+  const addMatch = (q, cls, minLen) => {
+    const clean = String(q || '').replace(/\s+/g, ' ').trim();
+    if (clean.length < minLen) return;
+    const k = plainLow.indexOf(clean.toLowerCase());
+    if (k < 0) return;
+    const start = at[k], end = at[k + clean.length - 1] + 1;
+    if (spans.some(s => start < s.end && end > s.start)) return;
+    spans.push({start, end, cls});
+  };
+  if (snapshotLead) addMatch(snapshotLead, 'snapshot-hit', 20);
+  for (const q of quotes || []) addMatch(q, 'claim', 30);
+  if (!spans.length) return markRefs(raw);
+  spans.sort((a, b) => a.start - b.start);
+  let out = '', pos = 0;
+  for (const sp of spans) {
+    out += markRefs(raw.slice(pos, sp.start)) + `<mark class="${sp.cls}">${markRefs(raw.slice(sp.start, sp.end))}</mark>`;
+    pos = sp.end;
+  }
+  return out + markRefs(raw.slice(pos));
 }
 const normT = t => t.toLowerCase().replace(/\s+/g, ' ').trim();
+
+// Truncation / incomplete-sentence safeguard (#23): flags quotes cut off mid-word or mid-sentence.
+const TRUNC_END_RE = /(?:\b(?:a|an|the|of|to|in|on|at|for|with|by|from|as|into|onto|upon|through|about|between|among|under|over|against|during|within|without|across|behind|beyond|near|per|via|than|that|which|who|whom|whose|what|whether|while|where|when|because|although|though|if|unless|until|since|before|after|and|or|but|nor|so|is|are|was|were|be|been|being|am|have|has|had|do|does|did|can|could|may|might|must|shall|should|will|would|they|them|their|we|us|our|he|him|his|she|her|it|its|this|these|those|my|your|not|no|such|both|either|neither|each|every|some|any|all|many|much|more|most|few|other|another|very|rather|quite|also|only|even|still|already|almost|nearly|especially|particularly|specifically|determining|showing|indicating|suggesting|finding|using|including|involving|having|making|taking|giving|south|north|east|west|new|united))$/i;
+function isTruncatedQuote(text, preflagged) {
+  if (preflagged) return true;
+  const s = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!s) return false;
+  if (/[A-Za-z]-$/.test(s) || /[,;:]$/.test(s)) return true;
+  if (!/[.!?…]["”’')\]]*$/.test(s)) {
+    const bal = (a, b) => { let d = 0; for (const c of s) { if (c === a) d++; else if (c === b && --d < 0) return false; } return d === 0; };
+    if (!bal('(', ')') || !bal('[', ']')) return true;
+    if (TRUNC_END_RE.test(s)) return true;
+  }
+  return false;
+}
+const truncWarning = (text, preflagged) => isTruncatedQuote(text, preflagged)
+  ? '<p class="trunc-note"><span class="badge warn">Incomplete extract</span> The AI quote was cut off mid-sentence; check the paper directly.</p>' : '';
+
+// Inline "This doesn't seem right" flag control on AI-generated interpretation blocks (#24).
+const safeKeyPart = s => String(s || '').toLowerCase().replace(/[^a-z0-9._:/-]/g, '_').slice(0, 70);
+function aiFlagControl(pageId, sectionKey, label = 'this AI interpretation') {
+  const key = String(sectionKey || '').slice(0, 120);
+  const done = Store.flagsForPage(pageId).has(key);
+  return `<span class="ai-flag" data-flag-page="${esc(pageId)}" data-flag-key="${esc(key)}">` +
+    (done ? '<span class="ai-flag-done" role="status">✓ Flagged — thanks</span>'
+      : `<button type="button" class="linklike ai-flag-btn" aria-expanded="false" title="Report a problem with ${esc(label)}">This doesn’t seem right</button>`) +
+    '</span>';
+}
 
 function issueBlock(it) {
   const s = it.suggestion, d = s.draft;
@@ -309,7 +368,7 @@ function checksBlock(it) {
   v.forEach(x => tally[x.result] = (tally[x.result] || 0) + 1);
   const parts = Object.keys(RESULT).filter(k => tally[k]).map(k => `${tally[k]} ${RESULT_WORD[k]}`);
   const point = x => `<li>${x.result !== 'confirmed' ? `<span class="badge ${RESULT[x.result][1]}">${RESULT[x.result][0]}</span> ` : ''}<span class="who">AI:</span> ${esc(x.claim)}
-      ${x.quote ? `<blockquote class="excerpt"><span class="who">Quote from ${srcLink(x.source)}</span> ${lvlBadge(x.evidence_level, true)}<br>“${esc(x.quote)}”</blockquote>`
+      ${x.quote ? `<blockquote class="excerpt"><span class="who">Quote from ${srcLink(x.source)}</span> ${lvlBadge(x.evidence_level, true)}<br>“${esc(x.quote)}”</blockquote>${truncWarning(x.quote, x.truncated)}`
         : `<span class="small">· ${srcLink(x.source)} ${lvlBadge(x.evidence_level, true)}</span>`}</li>`;
   const off = v.filter(x => x.result !== 'confirmed'), ok = v.filter(x => x.result === 'confirmed');
   return `<h5>What we checked</h5>
@@ -325,7 +384,7 @@ function evidenceBlock(it) {
   const row = (role, s, extra) => {
     const ex = excerpts(s.doi);
     return `<tr><th scope="row">${role}</th><td>${esc(s.citation)}<br>${doiLink(s.doi)} ${accessLink(s.doi, true)}${extra || ''}
-      ${ex.length ? `<details><summary>Passages quoted from this paper (${ex.length})</summary>${ex.map(e => `<blockquote class="excerpt">“${esc(e.excerpt)}”<br><span class="small"><span class="who">AI's note:</span> ${esc(e.what_it_supports)}</span></blockquote>`).join('')}</details>` : ''}</td>
+      ${ex.length ? `<details><summary>Passages quoted from this paper (${ex.length})</summary>${ex.map(e => `<blockquote class="excerpt">“${esc(e.excerpt)}”<br><span class="small"><span class="who">AI's note:</span> ${esc(e.what_it_supports)}</span></blockquote>${truncWarning(e.excerpt, e.truncated)}`).join('')}${aiFlagControl(it.pageid, `${it.card_id}:evidence:${safeKeyPart(s.doi)}`, `the evidence summary for ${s.doi}`)}</details>` : ''}</td>
       <td>${lvlBadge(s.evidence_level)}</td></tr>`;
   };
   const known = [it.original.doi, ...it.replications.map(r => r.doi)].map(x => x.toLowerCase());
@@ -333,7 +392,7 @@ function evidenceBlock(it) {
   const revs = it.reviews_checked || [];
   const found = revs.filter(r => r.mentions);
   return `<h5>The papers</h5>
-    <table class="evidence"><thead><tr><th>Role</th><th>Paper</th><th>What we could read</th></tr></thead><tbody>
+    <table class="evidence" data-tour="evidence"><thead><tr><th>Role</th><th>Paper</th><th>What we could read</th></tr></thead><tbody>
     ${row('Original', it.original)}
     ${it.replications.map(r => row('Replication', r, `<br><span class="small">Database label: ${esc(r.flora_outcome)} (screening label, not citable)${r.doi_detected_on_page ? ' · already cited in the Wikipedia article' : ''}</span>`)).join('')}
     </tbody></table>
@@ -371,12 +430,15 @@ function writingBlock(it) {
 }
 
 function contextBlock(it) {
-  const quotes = it.suggestion.claim_sites.map(x => x.visible_claim_quote);
-  return `<details><summary>Where this study appears in the Wikipedia article (${it.occurrences.length})</summary>
-    <p class="small"><mark class="focal">[this study]</mark> marks its citation, <mark class="paired">[replication]</mark> a replication's; <mark class="claim">underlined</mark> text is what the citation supports. Rendering is approximate; check the live page.</p>
+  const s = it.suggestion, d = s.draft;
+  const target = d.target_text && ['replace', 'modify', 'remove', 'insert_after'].includes(d.operation) ? d.target_text : '';
+  const lead = target || s.claim_sites.find(x => x.is_visible_claim)?.visible_claim_quote || '';
+  const quotes = s.claim_sites.map(x => x.visible_claim_quote);
+  return `<details data-tour="surrounding"><summary>Where this study appears in the Wikipedia article (${it.occurrences.length})</summary>
+    <p class="small"><mark class="snapshot-hit">Highlighted</mark> text is the Wikipedia snapshot passage; <mark class="focal">[this study]</mark> marks its citation, <mark class="paired">[replication]</mark> a replication's. Rendering is approximate; check the live page.</p>
     ${it.occurrences.map(o => `<h6>Section “${esc(o.section)}”${o.in_comment ? ' (hidden comment, not visible to readers)' : ''}</h6>
-      <div class="passage">${highlight(o.paragraph_plain, quotes)}</div>
-      <details><summary>Whole section</summary><div class="passage">${highlight(o.section_plain, quotes)}</div></details>`).join('')}</details>`;
+      <div class="passage">${highlight(o.paragraph_plain, quotes, lead)}</div>
+      <details><summary>Whole section</summary><div class="passage">${highlight(o.section_plain, quotes, lead)}</div></details>`).join('')}</details>`;
 }
 
 function provenanceBlock(it) {
@@ -388,7 +450,8 @@ function provenanceBlock(it) {
     <dt>Does the replication test this claim?</dt><dd>${esc(match[it.suggestion.specific_study_match.status] || 'Uncertain')}: ${esc(it.suggestion.specific_study_match.note)}</dd>
     <dt>Does the Wikipedia article already cover it?</dt><dd>${esc(covered[it.suggestion.existing_acknowledgement.status] || 'Unclear')}: ${esc(it.suggestion.existing_acknowledgement.note)}</dd>
     <dt>Automatic checks</dt><dd>${v.errors.length ? `<span class="bad">${esc(v.errors.join('; '))}</span>` : 'Quotes, sources and numbers match the saved texts. This does not show that the suggestion is right.'}</dd>
-    <dt>Status</dt><dd>Prepared with AI${p.finished_at ? ' on ' + esc(p.finished_at.slice(0, 10)) : ''}; not yet checked by people.</dd></dl></details>`;
+    <dt>Status</dt><dd>Prepared with AI${p.finished_at ? ' on ' + esc(p.finished_at.slice(0, 10)) : ''}; not yet checked by people.</dd></dl>
+    <p class="ai-flag-row">${aiFlagControl(it.pageid, `${it.card_id}:assessment`, 'the AI assessment')}</p></details>`;
 }
 
 const studyName = it => SOURCES[it.original.doi.toLowerCase()]?.label || it.original.short.split(':')[0];
@@ -412,7 +475,7 @@ function itemSection(it, i, n) {
   const body = `${papers}${issueBlock(it)}
     <h4>Suggestion</h4>
     <p class="gist"><strong>${esc(actionLabel(it))}</strong> <span class="sep" aria-hidden="true">·</span> ${label === actionLabel(it) ? '' : `<span class="badge ${cls}">${label}</span> <span class="sep" aria-hidden="true">·</span> `}${esc(it.gist || s.rationale)}</p>
-    <div class="proposal ${cls}">${more}</div>
+    <div class="proposal ${cls}" data-tour="edit">${more}<p class="ai-flag-row">${aiFlagControl(it.pageid, `${it.card_id}:suggestion`, 'this AI suggestion')}</p></div>
     ${writingBlock(it)}${yourCallBlock(it)}
     <div class="checking"><h4>Checking the AI's work</h4>
       ${checksBlock(it)}${evidenceBlock(it)}${contextBlock(it)}${provenanceBlock(it)}</div>`;
@@ -442,13 +505,22 @@ function otherFixesBlock(p) {
   if (!p.adjacent.length) return '';
   return `<section class="other-fixes" id="other-fixes"><h3>Other problems spotted on this page</h3>
     <p class="small">Unrelated to the replication question. The AI checked each against the article text; check it yourself before acting.</p>
-    <ul class="tight">${p.adjacent.map(x => `<li><blockquote class="target small-q">${esc(x.sentence)}</blockquote>${esc(x.issue)} <strong>Suggested:</strong> ${esc(x.suggested_action)}</li>`).join('')}</ul></section>`;
+    <ul class="tight">${p.adjacent.map(x => `<li><blockquote class="target small-q">${esc(x.sentence)}</blockquote>${esc(x.issue)} <strong>Suggested:</strong> ${esc(x.suggested_action)}</li>`).join('')}</ul>
+    <p class="ai-flag-row">${aiFlagControl(p.page_id, 'page:adjacent', 'other problems spotted on this page')}</p></section>`;
+}
+
+// Whether the active reviewer (or browser, in local-only mode) has a saved review for this page (#10).
+function hasSavedReview(id) {
+  if (ledgerGet(id)?.updated_at) return true;
+  const mine = Store.shared ? Store.me()?.public_id : null;
+  return !!mine && Store.forPage(id).reviews.some(r => r.public_id === mine);
 }
 
 // Form values: an unsaved draft wins over the saved record.
 function decisionBlock(p, rec, draft) {
   const f = draft || rec;
-  return `<section class="ledger" id="record" aria-labelledby="record-h"><h3 id="record-h">Record your review</h3>
+  const hasSaved = hasSavedReview(p.page_id);
+  return `<section class="ledger" id="record" data-tour="record" aria-labelledby="record-h"><h3 id="record-h">Record your review</h3>
     ${Store.shared ? `<p class="small">Your review is kept in this browser and shared with the group when you save it${Store.me() ? '' : '. Sign in or get a reviewer ID under “Your reviews” before saving'}.</p>`
     : '<p class="small proto-note">Prototype limitation: reviews are saved only in this browser until shared storage is added. Export them to keep a copy.</p>'}
     <p class="small">Make any edit on Wikipedia itself (<a href="${esc(p.page.live_url)}" target="_blank" rel="noopener">open the article ↗</a>), then record here what you did.
@@ -464,7 +536,8 @@ function decisionBlock(p, rec, draft) {
     <div class="row"><button type="button" id="l-done" class="primary">Save and mark done</button>
     <button type="button" id="l-review">Save for a second pass</button>
     <button type="button" id="l-open" class="primary" hidden>Save review</button>
-    <button type="button" id="l-clear" title="${rec.updated_at ? 'Go back to your saved review' : 'Clear the decisions and notes on this card'}">${rec.updated_at ? 'Discard changes' : 'Clear form'}</button>
+    <button type="button" id="l-clear" title="${hasSaved ? 'Go back to your saved review' : 'Clear the decisions and notes on this card'}">${hasSaved ? 'Discard changes' : 'Clear form'}</button>
+    <button type="button" id="l-delete" class="danger" ${hasSaved ? '' : 'hidden'} title="Remove your saved review from this card">Delete saved review</button>
     <span id="l-status" class="small" role="status">${statusText(rec, draft)}</span></div>
     <p class="small" id="l-explain">Mark it done if the work on this article is finished. A second pass means someone else will check your work or finish it${Store.shared ? ' (the card appears under “Second pass”)' : ''}. Say in the notes what is left.</p></section>`;
 }
@@ -486,6 +559,7 @@ function cardBar(p) {
   if (p.adjacent.length) links.push(['other-fixes', 'Other problems']);
   return `<div class="card-bar" id="card-bar"><button type="button" class="back" id="back">← List</button><span class="card-bar-title" aria-hidden="true">${esc(p.page.title)}</span>
     <nav aria-label="On this card">${links.map(([id, l]) => `<a href="#${id}" data-to="${id}">${esc(l)}</a>`).join('')}
+      <button type="button" class="linklike tour-replay" id="replay-tour" title="Walk through the sections of this card">Card tour</button>
       <a href="#record" data-to="record" class="to-record">Record your review ↓</a></nav></div>`;
 }
 
@@ -506,7 +580,9 @@ const sameForm = (a, b) => JSON.stringify(a.items || {}) === JSON.stringify(b.it
   && (a.draft_usefulness || '') === (b.draft_usefulness || '') && (a.notes || '') === (b.notes || '');
 
 let NOTES_TIMER = null;
+let PENDING_TOUR = false;
 function show(id, focus) {
+  CardTour.stop(false);
   ACTIVE = id;
   const p = PAGES.find(x => x.page_id === id), pg = p.page, lc = p.live_check, rec = ledgerGet(id) || baseRec(p), fl = flags(p);
   history.replaceState(null, '', '#' + id);
@@ -544,13 +620,23 @@ function show(id, focus) {
       .observe(document.getElementById('card-title'));
   }
 
-  document.getElementById('back').onclick = () => { document.getElementById('layout').classList.remove('has-card'); document.querySelector(`.card-btn[data-id="${id}"]`)?.focus(); };
+  document.getElementById('back').onclick = () => { CardTour.stop(false); document.getElementById('layout').classList.remove('has-card'); document.querySelector(`.card-btn[data-id="${id}"]`)?.focus(); };
+  document.getElementById('replay-tour')?.addEventListener('click', () => CardTour.start(true));
   // Autosave: every change to the form is kept as a draft; a draft equal to the saved record is dropped.
   clearTimeout(NOTES_TIMER);  // a notes autosave pending from the previous drawing of a card must not fire
   // The form belongs to the reviewer ID it was drawn for. If the ID changed since (another tab), redraw
   // instead of keeping a draft or saving, so one person's form is never stored or sent as another's.
   const drawnFor = LS;
   const stale = () => { if (drawnFor === Store.ns() + 'page:') return false; setNamespace(); paintIdentity(); reshow(); return true; };
+  const syncFormControls = () => {
+    const saved = hasSavedReview(id);
+    const clr = document.getElementById('l-clear'), del = document.getElementById('l-delete');
+    if (clr) {
+      clr.textContent = saved ? 'Discard changes' : 'Clear form';
+      clr.title = saved ? 'Go back to your saved review' : 'Clear the decisions and notes on this card';
+    }
+    if (del) del.hidden = !saved;
+  };
   const keepDraft = () => {
     if (stale()) return;
     const f = formState(p), saved = ledgerGet(id) || baseRec(p);
@@ -566,6 +652,7 @@ function show(id, focus) {
     document.getElementById('l-open').hidden = final;
   };
   syncButtons();
+  syncFormControls();
   const form = document.getElementById('record');
   form.addEventListener('change', e => { if (!e.target.closest('button')) { keepDraft(); syncButtons(); } });
   document.getElementById('l-notes').addEventListener('input', () => { clearTimeout(NOTES_TIMER); NOTES_TIMER = setTimeout(keepDraft, 600); });
@@ -598,6 +685,7 @@ function show(id, focus) {
     if (outcome) r.outcome = outcome; else delete r.outcome;
     ledgerPut(id, r);
     draftPut(id, null);
+    syncFormControls();
     const said = outcome === 'done' ? 'Saved and marked done.' : outcome === 'review' ? 'Saved for a second pass.'
       : missing ? `Saved. Choose a decision for ${missing === 1 ? 'the remaining publication' : `all ${missing} remaining publications`} to mark the card as reviewed.`
       : 'Saved. No publication has a final decision, so the card stays open for others.';
@@ -611,12 +699,13 @@ function show(id, focus) {
     if (ACTIVE !== id) return;
     status.textContent = said + (sent.ok ? ' Shared with the group.'
       : ` Kept in this browser; not shared yet (${sent.error}). It will be sent next time.`);
+    syncFormControls();
     renderAll();
   };
   document.getElementById('l-done').onclick = () => save('done');
   document.getElementById('l-review').onclick = () => save('review');
   document.getElementById('l-open').onclick = () => save(null);
-  // Clear the form (nothing saved yet) or go back to the saved review; a saved, shared review stays saved.
+  // Clear the form (nothing saved yet) or go back to the saved review; Delete saved review removes a saved review.
   document.getElementById('l-clear').onclick = () => {
     clearTimeout(NOTES_TIMER);
     if (stale()) return;
@@ -627,8 +716,43 @@ function show(id, focus) {
     draftPut(id, null);
     document.getElementById('l-hint').hidden = true;
     syncButtons();
+    syncFormControls();
     document.getElementById('l-status').textContent = statusText(saved, null);
     renderList();
+  };
+  // Delete a saved review from both shared storage and this browser (#10).
+  document.getElementById('l-delete').onclick = async () => {
+    clearTimeout(NOTES_TIMER);
+    if (stale()) return;
+    if (!hasSavedReview(id)) return;
+    const msg = Store.shared
+      ? 'Delete your saved review for this article? This removes it from your browser and from the shared group progress.'
+      : 'Delete your saved review for this article?';
+    if (!confirm(msg)) return;
+    const btn = document.getElementById('l-delete'), status = document.getElementById('l-status');
+    btn.disabled = true;
+    if (Store.shared) {
+      if (!Store.me()) { btn.disabled = false; return openMine(); }
+      status.textContent = 'Deleting saved review…';
+      const res = await Store.deleteReview(id);
+      if (!res.ok) {
+        btn.disabled = false;
+        status.textContent = `Could not delete the saved review (${res.error}).`;
+        return;
+      }
+      await Store.refresh();
+    } else {
+      lsSet(LS + id, null);
+      draftPut(id, null);
+    }
+    if (ACTIVE !== id) return;
+    btn.disabled = false;
+    fillForm(p, baseRec(p));
+    document.getElementById('l-hint').hidden = true;
+    syncButtons();
+    syncFormControls();
+    status.textContent = 'Saved review deleted.';
+    renderAll();
   };
   // The snapshot check runs whenever a card is opened; the button repeats it. The result is kept with a
   // saved review (not a new record) so exports show which version the reviewer last saw.
@@ -655,6 +779,11 @@ function show(id, focus) {
   renderList();
   if (focus) document.getElementById('card-title').focus({preventScroll: true});
   checkLive();
+  // Auto-open the first-card tour once, unless ?welcome=0 or the welcome modal is open (#23).
+  if (lsGet(TOUR_KEY) !== '1' && new URLSearchParams(location.search).get('welcome') !== '0') {
+    if (document.getElementById('welcome').hidden) requestAnimationFrame(() => CardTour.start(false));
+    else PENDING_TOUR = true;
+  }
 }
 
 // ---------- group progress on a card ----------
@@ -691,6 +820,13 @@ function paintGroup(p) {
     ${g.reviews.length ? `<h4>Saved reviews, newest first</h4><ul class="tight group-reviews">${newest(g.reviews).map(r => `<li><strong>${r.public_id === g.mine ? 'You' : esc(r.initials)}</strong>
       (${esc(ago(r.updated_at))}): ${esc(decisionsText(p, r))}${OUTCOME[r.record.outcome] ? ` · <strong>${OUTCOME[r.record.outcome].toLowerCase()}</strong>` : ''}${r.record.draft_usefulness ? ` · card ${esc(r.record.draft_usefulness)}` : ''}
       ${r.record.notes ? `<blockquote class="small-q">${esc(r.record.notes)}</blockquote>` : ''}</li>`).join('')}</ul>` : ''}`;
+  const hasSaved = hasSavedReview(p.page_id);
+  const del = document.getElementById('l-delete'), clr = document.getElementById('l-clear');
+  if (del) del.hidden = !hasSaved;
+  if (clr) {
+    clr.textContent = hasSaved ? 'Discard changes' : 'Clear form';
+    clr.title = hasSaved ? 'Go back to your saved review' : 'Clear the decisions and notes on this card';
+  }
 }
 function renderAll() {
   renderList();
@@ -806,7 +942,7 @@ window.addEventListener('storage', e => {
   Store.refresh().then(renderAll);
 });
 async function syncNow() {
-  if (Store.shared) { await Store.flush(); await Store.refresh(); }
+  if (Store.shared) { await Store.flush(); await Store.flushFlags(); await Store.refresh(); }
   renderAll();
 }
 function markExported() { lsSet(EXPORT_KEY, new Date().toISOString()); updateLedgerCount(); }
@@ -847,6 +983,7 @@ function showStep(i) {
   document.querySelector('#welcome .modal-box').scrollTop = 0;
 }
 function openWelcome() {
+  CardTour.stop(false);
   const m = document.getElementById('welcome');
   document.getElementById('welcome-hide').checked = lsGet(WELCOME_KEY) === '1';
   m.hidden = false;
@@ -856,8 +993,172 @@ function openWelcome() {
 function closeWelcome() {
   lsSet(WELCOME_KEY, document.getElementById('welcome-hide').checked ? '1' : '0');
   document.getElementById('welcome').hidden = true;
+  if (PENDING_TOUR && ACTIVE) {
+    PENDING_TOUR = false;
+    requestAnimationFrame(() => CardTour.start(false));
+    return;
+  }
   document.getElementById('open-help').focus();
 }
+
+// ---------- inline "This doesn't seem right" popover (#24) ----------
+(function wireAiFlags() {
+  const closeAll = () => {
+    document.querySelectorAll('.ai-flag-pop').forEach(p => {
+      const btn = p.closest('.ai-flag')?.querySelector('.ai-flag-btn');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+      p.remove();
+    });
+  };
+  document.addEventListener('click', e => {
+    const cancel = e.target.closest('.ai-flag-cancel');
+    if (cancel) {
+      const box = cancel.closest('.ai-flag');
+      closeAll();
+      box?.querySelector('.ai-flag-btn')?.focus();
+      return;
+    }
+    const btn = e.target.closest('.ai-flag-btn');
+    if (!btn) return;
+    const box = btn.closest('.ai-flag');
+    const existing = box.querySelector('.ai-flag-pop');
+    if (existing) { closeAll(); return; }
+    closeAll();
+    btn.setAttribute('aria-expanded', 'true');
+    const form = document.createElement('form');
+    form.className = 'ai-flag-pop';
+    form.innerHTML = `<input type="text" class="ai-flag-note" maxlength="500" placeholder="Optional note: what seems wrong?" aria-label="Optional note on what seems wrong">` +
+      `<span class="ai-flag-actions"><button type="submit" class="primary">Submit</button>` +
+      `<button type="button" class="linklike small ai-flag-cancel">Cancel</button></span>`;
+    box.append(form);
+    form.querySelector('.ai-flag-note').focus();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const pop = document.querySelector('.ai-flag-pop');
+    if (!pop) return;
+    const btn = pop.closest('.ai-flag')?.querySelector('.ai-flag-btn');
+    closeAll();
+    btn?.focus();
+  });
+  document.addEventListener('submit', async e => {
+    const form = e.target.closest('.ai-flag-pop');
+    if (!form) return;
+    e.preventDefault();
+    const box = form.closest('.ai-flag');
+    const pageId = box.dataset.flagPage, key = box.dataset.flagKey;
+    const note = form.querySelector('.ai-flag-note').value;
+    const sub = form.querySelector('button[type="submit"]');
+    sub.disabled = true; sub.textContent = 'Sending…';
+    const r = await Store.flagAI(pageId, key, note);
+    if (!box.isConnected) return;
+    const label = r.synced ? '✓ Flagged — thanks'
+      : r.ok ? '✓ Flagged — thanks (saved in this browser)'
+      : '✓ Flagged — thanks (kept locally; will sync when connected)';
+    box.innerHTML = `<span class="ai-flag-done" role="status">${label}</span>`;
+  });
+})();
+
+// ---------- first-card interactive spotlight/popover tour (#23) ----------
+const CardTour = (() => {
+  const STEPS = [
+    {key: 'evidence', title: 'Evidence from the papers',
+      body: 'Compare the Wikipedia sentence on the left with what the original and replication papers found on the right. Use the Papers and Details & AI review tabs to inspect all quotes, free-copy padlocks and AI checks.'},
+    {key: 'surrounding', title: 'Surrounding text',
+      body: 'Expand this fold to read the surrounding Wikipedia paragraph and whole section. The snapshot passage is highlighted so you can spot it immediately.'},
+    {key: 'edit', title: 'Suggested edit & AI interpretation',
+      body: 'Read the AI’s recommendation — where a change could go and which sources to cite (write any Wikipedia text in your own words). If any AI note looks wrong, use “This doesn’t seem right” to flag it.'},
+    {key: 'record', title: 'Record your review',
+      body: 'After checking the sources (and making any edit on Wikipedia in another tab), record your decision here and save it as done or for a second pass.'},
+  ];
+  let idx = 0, steps = [], els = null, active = false;
+  const findTarget = key => {
+    const det = document.getElementById('detail');
+    if (!det) return null;
+    return det.querySelector(`[data-tour="${key}"]`);
+  };
+  const prepareTarget = el => {
+    // Open ancestor folds (not the surrounding-text fold itself) and activate hidden tab panels.
+    for (let d = el.parentElement?.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true;
+    const panel = el.closest('[data-panel]');
+    if (panel?.hidden) {
+      const [cid, tab] = panel.dataset.panel.split(':');
+      if (typeof selectTab === 'function') selectTab(cid, tab, false);
+    }
+  };
+  const position = () => {
+    if (!active || !els) return;
+    const cur = steps[idx], el = cur?.el;
+    if (!el || !el.isConnected) { stop(false); return; }
+    const r = el.getBoundingClientRect();
+    const bar = document.getElementById('card-bar'), barBottom = bar ? bar.getBoundingClientRect().bottom : 0;
+    const vw = window.innerWidth, vh = window.innerHeight, pad = 6;
+    const minTop = Math.max(8, Math.min(vh - 80, barBottom + 4));
+    const top = Math.max(minTop, Math.min(vh - 40, r.top - pad));
+    const left = Math.max(8, Math.min(vw - 40, r.left - pad));
+    const right = Math.max(left + 32, Math.min(vw - 8, r.right + pad));
+    const bottom = Math.max(top + 32, Math.min(vh - 8, r.bottom + pad));
+    Object.assign(els.spot.style, {top: top + 'px', left: left + 'px', width: (right - left) + 'px', height: (bottom - top) + 'px'});
+    const pop = els.pop;
+    pop.style.top = '0px'; pop.style.left = '0px';
+    const pr = pop.getBoundingClientRect(), gap = 12;
+    let pTop;
+    if (vh - bottom >= pr.height + gap + 8) pTop = bottom + gap;
+    else if (top - minTop >= pr.height + gap) pTop = top - pr.height - gap;
+    else pTop = Math.max(minTop, vh - pr.height - 12);
+    const pLeft = Math.max(12, Math.min(vw - pr.width - 12, left));
+    pop.style.top = Math.round(pTop) + 'px';
+    pop.style.left = Math.round(pLeft) + 'px';
+  };
+  const onKey = e => { if (e.key === 'Escape') stop(true); };
+  const render = () => {
+    const cur = steps[idx], last = idx === steps.length - 1;
+    prepareTarget(cur.el);
+    cur.el.scrollIntoView({behavior: 'instant', block: 'start', inline: 'nearest'});
+    const det = document.getElementById('detail'), bar = document.getElementById('card-bar');
+    const barH = (bar ? bar.offsetHeight : 48) + 12;
+    if (det && getComputedStyle(det).overflowY === 'auto') det.scrollTop = Math.max(0, det.scrollTop - barH);
+    else window.scrollBy(0, -barH);
+    els.pop.innerHTML = `<div class="tour-head"><span class="small">Card tour · Step ${idx + 1} of ${steps.length}</span>` +
+      `<button type="button" class="tour-x" aria-label="Close card tour">✕</button></div>` +
+      `<h3 class="tour-title">${esc(cur.title)}</h3><p class="tour-body">${esc(cur.body)}</p>` +
+      `<div class="tour-actions"><button type="button" class="linklike small tour-skip">Skip</button>` +
+      `<span class="row">${idx > 0 ? '<button type="button" class="tour-prev">Back</button>' : ''}` +
+      `<button type="button" class="primary tour-next">${last ? 'Done' : 'Next'}</button></span></div>`;
+    els.pop.querySelector('.tour-x').onclick = () => stop(true);
+    els.pop.querySelector('.tour-skip').onclick = () => stop(true);
+    els.pop.querySelector('.tour-prev')?.addEventListener('click', () => { idx--; render(); });
+    els.pop.querySelector('.tour-next').onclick = () => last ? stop(true) : (idx++, render());
+    requestAnimationFrame(() => { position(); els?.pop.querySelector('.tour-next')?.focus({preventScroll: true}); });
+  };
+  function stop(markDone = true) {
+    if (markDone) lsSet(TOUR_KEY, '1');
+    active = false;
+    window.removeEventListener('resize', position);
+    document.removeEventListener('scroll', position, true);
+    document.removeEventListener('keydown', onKey);
+    if (els) { els.back.remove(); els.spot.remove(); els.pop.remove(); els = null; }
+  }
+  function start(replay = false) {
+    if (!ACTIVE) return;
+    if (!replay && lsGet(TOUR_KEY) === '1') return;
+    stop(false);
+    steps = STEPS.map(s => ({...s, el: findTarget(s.key)})).filter(s => s.el);
+    if (!steps.length) return;
+    idx = 0; active = true;
+    const back = document.createElement('div'); back.className = 'tour-backdrop'; back.onclick = () => stop(true);
+    const spot = document.createElement('div'); spot.className = 'tour-spot'; spot.setAttribute('aria-hidden', 'true');
+    const pop = document.createElement('div'); pop.className = 'tour-pop'; pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', 'Card tour');
+    document.body.append(back, spot, pop);
+    els = {back, spot, pop};
+    window.addEventListener('resize', position);
+    document.addEventListener('scroll', position, true);
+    document.addEventListener('keydown', onKey);
+    render();
+  }
+  return {start, stop, isActive: () => active};
+})();
 
 // ---------- help panel: stays open beside the card while you review ----------
 let GUIDE_LOADED = false;
@@ -871,7 +1172,12 @@ function buildHelp() {
     c.querySelectorAll('h3').forEach(h => h.outerHTML = `<h4>${h.innerHTML}</h4>`);
     c.querySelectorAll('h2').forEach(h => h.outerHTML = `<h3>${h.innerHTML}</h3>`);
     return c.outerHTML;
-  }).join('');
+  }).join('') + '<p class="small"><button type="button" class="linklike" id="help-replay-tour">Replay the interactive card tour</button></p>';
+  document.getElementById('help-replay-tour')?.addEventListener('click', () => {
+    if (!ACTIVE && PAGES.length) show(PAGES[0].page_id, false);
+    closeHelp();
+    requestAnimationFrame(() => CardTour.start(true));
+  });
 }
 async function loadGuide() {
   if (GUIDE_LOADED) return true;
@@ -1016,13 +1322,13 @@ async function init() {
     paintIdentity();
     // Draw the page at once; group status fills in when the shared store answers (a paused or slow
     // project must not hold up the cards).
-    Store.refresh().then(() => Store.me() && Store.flush()).then(() => Store.refresh()).then(renderAll);
+    Store.refresh().then(() => Store.me() && Store.flush()).then(() => Store.flushFlags()).then(() => Store.refresh()).then(renderAll);
     setInterval(() => { if (document.visibilityState === 'visible') Store.refresh().then(renderAll); }, 60000);
   }
   buildSegments(); buildFilters(); renderList();
-  const h = location.hash.slice(1);
-  if (h && PAGES.some(p => p.page_id === h)) { SEGMENT = 'all'; buildSegments(); show(h, false); }
   // ?welcome=0 suppresses the first-visit screen (used for automated screenshots).
   if (lsGet(WELCOME_KEY) !== '1' && new URLSearchParams(location.search).get('welcome') !== '0') openWelcome();
+  const h = location.hash.slice(1);
+  if (h && PAGES.some(p => p.page_id === h)) { SEGMENT = 'all'; buildSegments(); show(h, false); }
 }
 init();

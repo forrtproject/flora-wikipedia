@@ -52,7 +52,8 @@
       <h2 id="welcome-title">Before you start</h2>
       <p>Each card looks at one English Wikipedia article and the studies it cites that others have tried to replicate.
         Most are findings from psychology and the behavioural sciences, such as priming, default effects or stereotype
-        threat; a few come from economics or biology. The studies and their replications come from FLoRA, the FORRT
+        threat; a few come from economics or biology. The studies and their replications come from
+        <a href="https://forrt.org/replication-hub/flora/" target="_blank" rel="noopener">FLoRA</a>, the FORRT
         Library of Reproduction and Replication Attempts. We used AI to read the article and the papers we could get, and to suggest
         what, if anything, could change.</p>
       <p><strong>How to use it:</strong> read the card, read the sources, make any edit on Wikipedia itself in another
@@ -81,48 +82,21 @@
         <dt><span class="badge warn">Judgement call</span></dt><dd>Either two independent AI assessments disagreed about
           whether a change is needed, or the AI suggests no change although a replication bears on a claim the article
           relies on. The card shows both views, or the AI's reasons, for you to weigh. Some also carry
-          <span class="badge">Minor notes</span>.</dd>
+          <span class="badge">Minor notes</span> — small secondary suggestions that do not change the main claim, such
+          as fixing a typo in a reference or noting that the replication would fit a different Wikipedia article better.</dd>
         <dt><span class="badge info">Optional addition</span></dt><dd>The article is accurate; adding more
           information is up to you.</dd>
         <dt><span class="badge none">No change needed</span></dt><dd>No edit has a point here: the paper is only listed,
           mentioned in passing, already reported with its replication, or the replication tests something the article
-          does not rely on. Some of these also
-          carry <span class="badge">Minor notes</span>: small things such as a typo in a reference, or material that
-          belongs in another article.</dd>
+          does not rely on. Some of these also carry <span class="badge">Minor notes</span>.</dd>
       </dl>
       <p><strong>Worth a look</strong> shows the first two together, Edit suggested and Judgement call, whether or not
         the edit would add a replication.</p>
       <p>Other labels on the list: <span class="badge care">Living person</span> and <span class="badge care">Health</span>
         (extra care, see later), <span class="badge warn">Edited since</span> (the article changed after our snapshot),
-        <span class="badge lib">Library access</span> (at least one paper has no known free copy; the “Reading the papers” filter hides these),
+        <span class="badge lib">Library access</span> (at least one paper has no known free copy; the “Reading the papers” filter hides these — on a card, an open padlock means a free copy: <span class="oa-gold">gold</span> or <span class="oa-bronze">bronze</span> at the publisher, <span class="oa-green">green</span> elsewhere),
         <span class="badge done">✓ reviewed</span> (you have saved a decision) and <span class="badge draft">Draft</span>
         (you have started a review but not saved it).</p>
-    </section>
-    <section class="step" hidden>
-      <h2>Reading a card</h2>
-      <p>A card has one section per publication (a paper the article cites; one paper can report several studies).
-        The bar at the top of the card stays in view and jumps to the form for recording your review. Each section
-        has three parts:</p>
-      <dl class="legend">
-        <dt>Papers line and AI recommendation</dt><dd>The original study and its replications, named by author and year
-          (hover for the full reference), and what the AI suggests. An open padlock after a paper means you can read it
-          for free: <span class="oa-gold">gold</span> on the publisher's site, <span class="oa-bronze">bronze</span> on the
-          publisher's site for now (no open licence), <span class="oa-green">green</span> as a copy elsewhere (click it). No padlock: you may need library access.</dd>
-        <dt>A box with three tabs</dt><dd><strong>Comparison</strong>: the Wikipedia sentence beside the evidence from
-          the papers, with any questions to decide before acting. Citations are marked
-          <span class="cite focal">[this study]</span>, <span class="cite paired">[replication]</span> and
-          <span class="cite other">[other source]</span>.
-          <strong>Papers</strong>: each paper, what the AI read of it, where to read it for free (or that you may need
-          library access), and the passages quoted from it.
-          <strong>Details &amp; AI review</strong>: the points an edit could cover, then each AI statement beside the
-          passage it relied on, and the search of review articles. Papers were read in full unless marked
-          <span class="lvl abs">Abstract only</span> or <span class="lvl thin">Title and details only</span>; checks
-          marked <span class="badge bad">✗ Not in the source</span> need your attention.</dd>
-        <dt>AI interpretation</dt><dd>Below the box: the AI's reason, and for an edit <strong>What</strong>,
-          <strong>Where</strong> and <strong>Cite</strong>. We deliberately give no ready-made wording: the text is
-          yours to write. For “No change needed”, it says why.</dd>
-      </dl>
-      <p class="small">The bar at the very top switches to earlier layouts of the same card, kept for comparison.</p>
     </section>
     <section class="step" hidden>
       <h2>Reading a replication</h2>
@@ -130,8 +104,8 @@
       <ul class="welcome-list">
         <li><strong>Did it test the same claim?</strong> A <em>direct</em> replication repeats the original method as
           closely as it can; a <em>conceptual</em> one tests the same idea another way. A replication may also cover
-          only one experiment in a paper. Check that it tested the claim the article makes (the card's "How this
-          suggestion was made" section gives the AI's view).</li>
+          only one experiment in a paper. Check that it tested the claim the article makes (the card's "Does the
+          replication test this sentence?" note gives the AI's view).</li>
         <li><strong>One study settles little either way.</strong> A failed replication does not show that the original
           finding was false, and a successful one does not prove it true. Larger samples, preregistered designs and
           multi-lab projects (such as Many Labs or Registered Replication Reports) carry more weight than a single
@@ -144,14 +118,16 @@
         <li><strong>Keep due weight.</strong> In a broad article, or where the study is mentioned in passing, making the
           claim more precise often works better than a new paragraph on replication.</li>
         <li><strong>The database's labels ("failed", "mixed") are screening labels.</strong> They help us find cards;
-          they are not citable and are not a verdict.</li>
+          they are not citable and are not a verdict. To better understand how we arrived at these outcome labels, check
+          <a href="https://forrt.org/replication-hub/flora/#replications-different-data" target="_blank" rel="noopener">FLoRA outcome definitions</a>.</li>
       </ul>
     </section>
     <section class="step" hidden>
       <h2>Checking, deciding and recording</h2>
       <ul class="welcome-list">
         <li><strong>Read the sources yourself.</strong> Each quoted passage appears word for word in the paper, but the AI may
-          have misread it. Check anything your edit will rely on, and note in your record if something looks wrong.</li>
+          have misread it. Check anything your edit will rely on, and use <em>This doesn't seem right</em> beside any AI
+          note if something looks wrong.</li>
         <li><strong>Cards are snapshots.</strong> Use "Changes since this snapshot" or "Check now" to see whether
           someone has already edited the article.</li>
         <li><strong>Take extra care with living people and health topics.</strong> Findings are about studies, not
@@ -161,7 +137,8 @@
           reviewed only once you save it (“Save and mark done” or “Save for a second pass”). Under "Your reviews", at the top right of the page, add your initials and use
           Export CSV or Export JSON to keep or share your records.</li>
       </ul>
-      <p class="small">This guide and the full contributor workflow stay available from the <strong>Help</strong>
+      <p class="small">Opening your first card starts a short guided tour of its sections (you can replay it any time).
+        This guide and the full contributor workflow stay available from the <strong>Help</strong>
         button while you review.</p>
     </section>
     <div class="modal-actions">

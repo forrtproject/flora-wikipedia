@@ -1,7 +1,7 @@
 ## What these cards are
 
 Each card describes one English Wikipedia article and every study on it that is
-listed in FLoRA (the FORRT Library of Reproduction and Replication Attempts). We used AI to read
+listed in [FLoRA](https://forrt.org/replication-hub/flora/) (the FORRT Library of Reproduction and Replication Attempts). We used AI to read
 the article passage and the sources we could retrieve, and to suggest what,
 if anything, a careful editor might change. The cards are private research
 material and nobody has checked them yet: whether to edit is your decision.
@@ -96,7 +96,10 @@ The prototype has no edit, submit or copy-to-Wikipedia function by design.
    button reads "Save review" and the card stays open for others. Export your records from
    "Your reviews" at the top right. The record notes which article version you
    reviewed. "Clear form" empties the form if you decide not to review the
-   card ("Discard changes" goes back to your saved review). Where shared
+   card ("Discard changes" goes back to your saved review), and "Delete saved
+   review" removes a review you have already saved (after confirmation). You can
+   also flag any AI-generated interpretation inline with "This doesn't seem
+   right" without signing in or saving a full review. Where shared
    storage is switched on, sign in under "Your reviews" with your reviewer ID
    (initials and four digits, such as BS#1312) before saving: saved reviews are
    then shared and "I'm reviewing this now" marks a card as under review.
@@ -131,7 +134,8 @@ tells you depends on how it was done.
   passing, a more precise claim often works better than a new paragraph on
   replication.
 - **FLoRA's outcome labels are screening labels.** They are not citable and are
-  not a verdict on the study.
+  not a verdict on the study. To better understand how they are coded, see the
+  [FLoRA outcome definitions](https://forrt.org/replication-hub/flora/#replications-different-data).
 
 ## Extra care
 

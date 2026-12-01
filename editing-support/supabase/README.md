@@ -46,11 +46,13 @@ functions that check their input:
 | `register_reviewer(initials, email?, number?)` | anyone | creates an ID such as `BS#1312` (chosen or random digits) |
 | `sign_in(id)` | anyone | returns initials and a random public ID, or nothing |
 | `save_review(id, page_id, record)` | holder of an ID | one record per reviewer and card; `record.outcome` is absent, `done` or `review`; ends their "under review" mark |
+| `delete_review(id, page_id)` | holder of an ID | removes that reviewer's saved review for the card (returns whether a row was removed) |
+| `flag_ai_interpretation(page_id, section_key, note?, id?)` | anyone | logs an inline "This doesn't seem right" flag on an AI interpretation block (`id` optional; stored as `null` when omitted) |
 | `set_claim(id, page_id, on)` | holder of an ID | "I'm reviewing this now", shown for 24 hours |
 | `board()` | anyone | all reviews and current claims, with initials and public IDs only |
 | `my_reviews(id)` | holder of an ID | that reviewer's records, to restore them in a new browser |
 
-Every function accepts only the cards listed in `pages`. Limits: at most 300 reviewer IDs and 20 kB per review record (`_limits()` in `schema.sql`). Emails are stored only in
+Every function accepts only the cards listed in `pages`. Limits: at most 300 reviewer IDs, 20 kB per review record, and 5,000 AI flags of up to 500 characters per note (`_limits()` in `schema.sql`). Emails are stored only in
 `reviewers.email`, visible to project owners in the dashboard and never returned by the functions.
 
 Rules computed in the site (`groupState` in `site/app.js`): each save ends as "done" or "second pass"
@@ -71,9 +73,11 @@ shared only when someone signed in clicks "Share as …" under "Your reviews".
 - **Export everything**: in the SQL editor,
   `select r.initials, v.page_id, v.record, v.updated_at from reviews v join reviewers r using (reviewer_id);`
   (or the table editor's CSV export). Each reviewer can still export their own CSV/JSON from the site.
+- **Export AI flags**:
+  `select page_id, section_key, note, reviewer_id, created_at from ai_flags order by created_at desc;`
 - **Forgotten ID**: look up the initials (and email, if given) in the `reviewers` table and send the ID.
 - **Remove someone's data**: `delete from reviewers where reviewer_id = 'BS#1312';` (their reviews and claims
-  go with it).
+  go with it, and any AI flags they left have `reviewer_id` cleared to `null`).
 - **Free-plan pause**: Supabase pauses free projects after a period without activity; restore it from the dashboard.
   The site keeps saving to the browser meanwhile and sends queued reviews once the project answers again.
 
