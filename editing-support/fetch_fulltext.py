@@ -43,7 +43,7 @@ def fetch_one(doi, cards=()):
                at=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'), log_tail=stderr[-1500:])
     path = stdout.strip().splitlines()[-1] if code == 0 and stdout.strip() else ''
     if path and os.path.exists(path):
-        text = subprocess.run(['pdftotext', '-layout', path, '-'], capture_output=True, text=True, timeout=120).stdout
+        text = subprocess.run(['pdftotext', path, '-'], capture_output=True, text=True, timeout=120).stdout
         rec.update(pdf=path, chars=len(text), pages=text.count('\f'))
         if len(text) > 3000:
             (TXT / f"{slug(doi)}.txt").write_text(text)

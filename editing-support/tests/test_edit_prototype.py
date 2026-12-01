@@ -226,6 +226,25 @@ class CardText(unittest.TestCase):
         self.assertEqual(split_gist('The article is accurate. The replication agrees. More.'),
                          ('The article is accurate. The replication agrees.', 'More.'))
 
+    def test_excerpt_truncation_detector(self):
+        from build_site import excerpt_truncated
+        # Classic truncated fragments from multi-column pdftotext -layout
+        self.assertTrue(excerpt_truncated('161 respondents were asked whether they'))
+        self.assertTrue(excerpt_truncated('pear to make a large difference: the four opt-'))
+        self.assertTrue(excerpt_truncated('condition (62.5%) (Chi-squared test:'))
+        self.assertTrue(excerpt_truncated('We recruited 62 African American professionals (40 women, 22'))
+        self.assertTrue(excerpt_truncated('two-hour trip to the zoo. Specifically, the'))
+        self.assertTrue(excerpt_truncated('holding the pen with one’s teeth induces a smile and'))
+        # Mid-word boundary detected via source text
+        self.assertTrue(excerpt_truncated('tion rates were about twice as high', 'Revealed donation rates were about twice as high when opting-out.'))
+        self.assertTrue(excerpt_truncated('We recruited 41 un', 'We recruited 41 undergraduates for the study.'))
+        # Complete sentences / clean clauses should not be flagged (even if original paper has an author typo like missing ')')
+        self.assertFalse(excerpt_truncated('161 respondents were asked whether they would be donors on the basis of one of three questions with varying defaults.'))
+        self.assertFalse(excerpt_truncated('We successfully replicated Johnson and Goldstein (2003).'))
+        self.assertFalse(excerpt_truncated('Consistent with the original study, participants consented (Chi-squared test: p<.001 (see Figure 1).'))
+        self.assertFalse(excerpt_truncated('Unlike in WB, beverage temperature did not affect ratings of warmth-related traits',
+                                           'Unlike in WB, beverage temperature did not affect ratings of warmth-related traits.'))
+
     def test_no_change_relabelling_rule(self):
         from build_site import replication_bears_on_claim
         it = dict(suggestion=dict(citation_function='current_empirical_support',
