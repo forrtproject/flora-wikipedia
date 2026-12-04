@@ -283,8 +283,13 @@ def build_packet(sel, packet, live):
     text = wikitext(pid)
     meta = wikitext_meta(pid)
     refs = wr.named_refs(text)
-    reps = packet['pairs'][:MAX_REPLICATIONS]
-    rep_dois = [q['doi_r_norm'] for q in packet['pairs']]
+    pairs, seen = [], set()  # FLoRA can list the same original-replication pair twice (e.g. two outcome rows)
+    for q in packet['pairs']:
+        if q['doi_r_norm'] not in seen:
+            seen.add(q['doi_r_norm'])
+            pairs.append(q)
+    reps = pairs[:MAX_REPLICATIONS]
+    rep_dois = [q['doi_r_norm'] for q in pairs]
     occurrences, seen_par = [], set()
     sites = [(int(c['match_pos']), c['doi'], c['doi_role']) for c in packet['raw_contexts']]
     for d, role in [(packet['original_doi'], 'original')] + [(x, 'replication') for x in rep_dois]:
@@ -342,7 +347,7 @@ def build_packet(sel, packet, live):
                            doi_detected_on_page='Both DOI' in q['assessment'], source=s)
                       for q, s in zip(reps, rsrc)],
         replications_not_fetched=[dict(doi=q['doi_r_norm'], flora_title=q['title_r'], flora_outcome=q['outcome'])
-                                  for q in packet['pairs'][MAX_REPLICATIONS:]],
+                                  for q in pairs[MAX_REPLICATIONS:]],
         occurrences=occurrences,
         article_plain=article_plain,
         replication_mentions=mentions,

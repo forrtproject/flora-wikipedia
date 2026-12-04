@@ -15,10 +15,10 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parent  # editing-support/
 SEARCH = ROOT.parent / 'search'
 # A data refresh is a new audit run, packet set and prototype run directory; these variables select one.
-AUDIT = pathlib.Path(os.environ.get('FLORA_AUDIT', SEARCH / 'runs/english-full-gh/en'))
+AUDIT = pathlib.Path(os.environ.get('FLORA_AUDIT', SEARCH / 'runs/english-full-20261204/en'))
 WIKITEXT = AUDIT / 'cache/wikitext/en'
-PACKETS = pathlib.Path(os.environ.get('FLORA_PACKETS', SEARCH / 'runs/editathon-review/packets.json'))
-RUN = pathlib.Path(os.environ.get('FLORA_RUN', ROOT / 'runs/edit-prototype-en'))
+PACKETS = pathlib.Path(os.environ.get('FLORA_PACKETS', SEARCH / 'runs/editathon-review-20261204/packets.json'))
+RUN = pathlib.Path(os.environ.get('FLORA_RUN', ROOT / 'runs/edit-prototype-en-20261204'))
 UA = 'FLoRA-Wikipedia-Edit-Prototype/0.1 (private research prototype; https://github.com/forrtproject/flora-wikipedia)'
 
 LIST_SECTIONS = {'further reading', 'references', 'selected publications', 'bibliography',

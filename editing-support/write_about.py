@@ -2,7 +2,7 @@
 import collections
 import csv
 
-from common import RUN, load_json
+from common import AUDIT, RUN, SEARCH, load_json
 
 STRATUM = {'central_effect': 'Effect or study article', 'broad_topic': 'Broad topic article', 'biography': 'Biography',
            'biomedical': 'Biomedical (gene, drug or protein)', 'history_list': 'History, timeline or list article',
@@ -97,35 +97,47 @@ def about_md(data):
          table(['AI recommendation', 'Studies'],
                [({'retain': 'Keep for review', 'drop': 'Leave out of review', 'defer': 'Wait'}.get(k, k), v)
                 for k, v in sorted(c['queue_recommendation'].items())]), '']
+    audit, flora = load_json(AUDIT / 'output' / 'summary.json'), load_json(AUDIT / 'data' / 'flora_source.json')
     L += ['## Inputs and freshness',
-          'The cards build on the complete English citation audit `search/runs/english-full-gh/en` (FLoRA file commit '
-          '`717fbaf0a35dc662e276d5860dba7faaf7142f93`, SHA-256 `28748e8c…`) and the citation contexts it recorded. '
-          'In that audit, 586 of the 2,567 original FLoRA studies in scope had their DOI on at least one English '
-          'article (979 articles and 1,193 article–study pairs in all). These are counts of DOI strings: they do not '
-          'show that an article discusses a study or mentions its replication.', '',
-          'On 6 October 2026 we saved the current upstream FLoRA file as '
-          '`search/runs/inputs/flora-latest-20261006.csv` (commit `19012dfaabd54432955d2b1d39cd43da6c76f7c3`). '
-          'It differs from the audited copy in a single field (one journal name changed from “OSF” to blank). '
-          'Study pairs, DOIs and outcomes are identical, so we did not repeat the citation inventory.', '',
+          f"The cards build on the complete English citation audit `search/{AUDIT.relative_to(SEARCH)}` (FLoRA file "
+          f"commit `{flora['upstream_file_commit']}` of {flora['upstream_file_commit_time'][:10]}, SHA-256 "
+          f"`{flora['sha256'][:8]}…`) and the citation contexts it recorded. In that audit, "
+          f"{audit['originals_detected']:,} of the {audit['scope_originals']:,} original FLoRA studies in scope had "
+          f"their DOI on at least one English article ({audit['original_citing_pages']:,} articles and "
+          f"{audit['article_original_combinations']:,} article–study pairs in all). These are counts of DOI strings: "
+          'they do not show that an article discusses a study or mentions its replication.', '',
           f"Article text comes from the revisions saved in the audit. On {cards[0]['live_check']['checked_at'][:10]} "
           f"we checked the current revision of each selected article: {revised_pages} of {len(pages)} had changed since "
           'the snapshot. For a changed article, the card records whether the original DOI and the relevant paragraph '
           'are still there. Every card links to the snapshot, the current article and the difference between them.', '']
-    L += ['## How articles were selected',
-          'Selection ignored replication outcomes. Each article–study pair was classified from the saved article '
-          'text: the type of article; whether the DOI sits in prose, a list, a bibliography or a hidden comment; and '
-          'whether the article concerns a living person or health. One study was chosen per article, preferring '
-          'citations in prose, and each article group was then filled in a fixed pseudo-random order (SHA-256 of '
-          f"`{sel['salt']}` plus the article–study ID). A test checks that swapping failed and successful "
-          'replication labels leaves the selection unchanged.', '',
-          table(['Article group', 'Target', 'Selected', 'Articles of this kind in the audit'],
-                [(STRATUM[k], q, selected_by_kind.get(k, 0), pages_by_kind.get(k, 'n/a (set by citation context)'))
-                 for k, q in sel['quotas'].items()]), '',
-          f"{inline_pages} of the 979 audited articles cite an original study in prose. Article types come from "
-          'simple rules (an effect article, for example, is one whose title appears in a study title). The AI then '
-          'reclassified each article and the role of each citation, and the filters use those classifications. The '
-          'sample is small and spread across article types on purpose, so its counts describe this sample, not '
-          'English Wikipedia as a whole. Citations without a DOI were outside the audit, and so are outside the sample.', '']
+    if 'quotas' not in sel:  # full coding run: every audited article, in batches
+        done = sorted({p['batch'] for p in sel['pages'] if p['pageid'] in {str(q['page_id']) for q in pages}})
+        L += ['## Which articles are covered',
+              f"Every article in the audit is coded, in batches of {sel['batch_size']}. The order ignores replication "
+              'outcomes: first the articles shown in the earlier card set, then articles that cite a study in prose, '
+              'then entries in lists, bibliographies and hidden comments. Within each group the order is fixed and '
+              f"pseudo-random (SHA-256 of `{sel['salt']}` plus the article–study ID). Each article is coded once, by "
+              'Claude Opus 5.5 with brief v6.1; a test on 10 articles found that a second, independent coding and a '
+              'reconciliation changed no outcome once the brief was tightened.', '',
+              f"These cards cover {len(pages)} of the {len(sel['pages'])} audited articles"
+              + (f" (batches {done[0]}–{done[-1]})." if len(done) > 1 else f" (batch {done[0]})." if done else '.')
+              + ' Citations without a DOI were outside the audit, and so are outside the cards.', '']
+    else:
+        L += ['## How articles were selected',
+              'Selection ignored replication outcomes. Each article–study pair was classified from the saved article '
+              'text: the type of article; whether the DOI sits in prose, a list, a bibliography or a hidden comment; and '
+              'whether the article concerns a living person or health. One study was chosen per article, preferring '
+              'citations in prose, and each article group was then filled in a fixed pseudo-random order (SHA-256 of '
+              f"`{sel['salt']}` plus the article–study ID). A test checks that swapping failed and successful "
+              'replication labels leaves the selection unchanged.', '',
+              table(['Article group', 'Target', 'Selected', 'Articles of this kind in the audit'],
+                    [(STRATUM[k], q, selected_by_kind.get(k, 0), pages_by_kind.get(k, 'n/a (set by citation context)'))
+                     for k, q in sel['quotas'].items()]), '',
+              f"{inline_pages} of the 979 audited articles cite an original study in prose. Article types come from "
+              'simple rules (an effect article, for example, is one whose title appears in a study title). The AI then '
+              'reclassified each article and the role of each citation, and the filters use those classifications. The '
+              'sample is small and spread across article types on purpose, so its counts describe this sample, not '
+              'English Wikipedia as a whole. Citations without a DOI were outside the audit, and so are outside the sample.', '']
     L += ['## Available evidence',
           'For each study we saved Crossref, Europe PMC and OpenAlex records, the abstract and any free full text '
           '(Europe PMC XML or a PDF), with the time each was retrieved. Requests were sent one at a time and paced '
