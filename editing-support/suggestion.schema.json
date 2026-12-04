@@ -522,19 +522,19 @@
       ],
       "description": "Main reason for no_change: the first value in this order that applies; not_applicable for any other action."
     },
-    "second_look": {
+    "close_call": {
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "requested",
-        "reason"
+        "flagged",
+        "call"
       ],
-      "description": "Brief v6.1: request an independent second coding and reconciliation when the strength or main proposal turns on an uncertain call.",
+      "description": "Brief v6.1: one specific call, not settled by the packets, on which the strength or main proposal turns; shown to reviewers.",
       "properties": {
-        "requested": {
+        "flagged": {
           "type": "boolean"
         },
-        "reason": {
+        "call": {
           "type": "string"
         }
       }
@@ -554,7 +554,7 @@
       },
       "then": {
         "required": [
-          "second_look"
+          "close_call"
         ]
       }
     }

@@ -292,9 +292,11 @@ const RESULT = {confirmed: ['✓ Confirmed', 'ok'], contradicted: ['✗ Contradi
   source_unavailable: ['? Source not obtained', 'warn']};
 const RESULT_WORD = {confirmed: 'confirmed', contradicted: 'contradicted', not_in_source: 'not in the source', source_unavailable: 'source not obtained'};
 
+// A close call the AI flagged (brief v6.1): the one specific question its strength or proposal turns on.
+const closeCall = s => s.close_call?.flagged && s.close_call.call ? [`Close call (the AI could not settle this): ${s.close_call.call}`] : [];
 // "Your call": the editorial questions the AI could not settle about the suggestion above.
 function yourCallBlock(it) {
-  const s = it.suggestion, judge = s.required_checks || [];
+  const s = it.suggestion, judge = [...(s.required_checks || []), ...closeCall(s)];
   return `${judge.length ? `<h4 id="call-${it.card_id}">Your call on this edit</h4>
     <p class="small">Questions about the suggestion above that the AI could not settle. They are part of the same edit, not separate problems.</p>
     <ul class="tight">${judge.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}

@@ -370,15 +370,15 @@ class ValidateV6(unittest.TestCase):
         errors, _ = check(self.good, self.pk)
         self.assertEqual(errors, [])
 
-    def test_v61_requires_second_look_with_reason_iff_requested(self):
+    def test_v61_requires_close_call_stated_iff_flagged(self):
         d = copy.deepcopy(self.good)
         d['brief_version'] = 'v6.1'
-        self.assertTrue(any('second_look' in e for e in check(d, self.pk)[0]))
-        d['second_look'] = {'requested': False, 'reason': ''}
+        self.assertTrue(any('close_call' in e for e in check(d, self.pk)[0]))
+        d['close_call'] = {'flagged': False, 'call': ''}
         self.assertEqual(check(d, self.pk)[0], [])
-        d['second_look'] = {'requested': True, 'reason': ''}
-        self.assertTrue(any('second_look' in e for e in check(d, self.pk)[0]))
-        d['second_look'] = {'requested': True, 'reason': 'Whether the replication qualifies the claim is a close call.'}
+        d['close_call'] = {'flagged': True, 'call': ''}
+        self.assertTrue(any('close_call' in e for e in check(d, self.pk)[0]))
+        d['close_call'] = {'flagged': True, 'call': 'Whether the replication qualifies the claim is a close call.'}
         self.assertEqual(check(d, self.pk)[0], [])
 
     def test_v5_shape_without_version_uses_v5_schema(self):

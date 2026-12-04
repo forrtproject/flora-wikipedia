@@ -108,7 +108,7 @@ function pointsBySource(it, points) {
 }
 
 function decideBlock(it) {
-  const s = it.suggestion, q = s.required_checks || [];
+  const s = it.suggestion, q = [...(s.required_checks || []), ...closeCall(s)];
   if (!q.length && !s.alternatives.length && !s.uncertainties.length) return '';
   return `<div class="decide"><h4 id="call-${it.card_id}">${q.length ? 'Decide before acting' : 'Open points'}</h4>
     ${q.length ? `<ul class="tight">${q.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}

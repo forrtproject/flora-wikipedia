@@ -190,22 +190,22 @@ strength is `none`.
 `none`. For `optional_addition`, still draft the wording and choose the matching
 `proposed_action` (usually `contextualise`), and set `queue_recommendation` to `retain`.
 
-## Asking for a second look (`second_look`)
+## Flagging a close call (`close_call`)
 
-Code your best reading in every case. Then set `second_look.requested` to `true`, with a
-one- or two-sentence `reason` naming the call, when the item's `edit_strength` or main
-proposal turns on a call you are not confident about. For example:
+Code your best reading in every case. Then set `close_call.flagged` to `true` only when the
+item's `edit_strength` or main proposal turns on one specific call that the packets do not
+settle, and state that call in `close_call.call` in one or two sentences: name the sentence or
+replication, the two readings, and what each would mean for the suggestion. For example:
 
 - whether a replication `confirms`, `qualifies` or `fails` what the Wikipedia article says;
 - whether a sentence is unsupported by its source (`fix`) or only loosely phrased;
 - whether the Wikipedia article relies on the study as evidence;
-- a source text you need is garbled, partial or missing, and the decision depends on it;
-- several studies or replications on the page whose coding interacts.
+- a source passage that decides the matter is garbled, partial or missing.
 
-A second, independent coding and a reconciliation of the two then follow. Do not request
-one for calls the rules settle, or only because the topic is contested. Requesting a
-second look must not change your own coding. Otherwise set `requested` to `false` and
-`reason` to an empty string.
+Reviewers see the call on the card. Do not flag general caveats (the topic is contested, the
+evidence is limited, a source was not obtained) or calls the rules settle: if you cannot name
+the specific call, do not flag. Flagging must not change your own coding. Otherwise set
+`flagged` to `false` and `call` to an empty string.
 
 ## Sourcing rules (realistic version)
 

@@ -26,4 +26,4 @@ Rules:
 - Never read any other folder under `drafts/`: other agents draft the same pages independently.
 
 Final message: one line per item: page, study, `edit_strength`, `proposed_action`, the no-change basis if any, and
-whether you requested a second look (with the reason).
+whether you flagged a close call (with the call).
