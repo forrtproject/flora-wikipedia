@@ -64,3 +64,42 @@ notes. The gain is in emphasis, not in facts, because the Opus card already show
 set before the test (net correction of a material error on at least 2 of 10 articles), it passes only if a
 mislabelled but recorded issue counts as material. It costs about three times the compute across three
 subscriptions.
+
+## Follow-up: brief v6.1 with second looks (same 10 articles)
+
+Brief v6.1 (ff1c4bf) makes two changes. A sentence that its source does not support must be coded as a *fix*,
+not demoted to a wording note; the brief now lists examples (a term the source never uses, causal wording for a
+correlation, one kind of result presented as another, an overbroad statement). Opus can also request a second
+look when the strength or main proposal turns on a call it is unsure of. A second look means Sol codes the page
+independently and Neon reconciles the two drafts, as above. List and bibliography pages are never escalated.
+
+| Article | Study | v6 Opus | v6 three runs | v6.1 Opus | Second look | v6.1 final |
+|---|---|---|---|---|---|---|
+| Jan Eeckhout | Eeckhout 2004 | none (judgement call) | none (judgement call) | none (judgement call) | no | = Opus |
+| Action bias | Bar-Eli et al. 2007 | fix | fix | fix | no | = Opus |
+| Endowment effect | Plott & Zeiler 2005 | recommended | fix | **fix** | yes | fix |
+| Romeo and Juliet effect | Driscoll et al. 1972 | recommended | recommended | recommended | yes | recommended |
+| More Guns, Less Crime | Lott & Mustard 1997 | none (already covered) | none (already covered) | none (already covered) | no | = Opus |
+| Multiculturalism | Putnam 2007 | optional | optional | optional | yes | optional |
+| Choice architecture | Fox & Rottenstreich 2003 | optional | recommended | **recommended** | yes | recommended |
+| Choice architecture | Johnson & Goldstein 2003 | recommended | fix | **fix** | (page) | fix |
+| Religiosity and intelligence | Gervais & Norenzayan 2012 | recommended | fix | **fix** | (page) | fix |
+| Religiosity and intelligence | Camerer et al. 2018 | none (likely no change) | none (likely no change) | **fix** | yes | fix |
+| Outcome bias | Baron & Hershey 1988 | fix | fix | fix | yes | fix |
+| Outcome bias | Lefgren et al. 2015 | optional | optional | optional | (page) | optional |
+| Organ donation | Johnson & Goldstein 2003 | optional | optional | optional | yes | optional |
+
+- **The brief change does what the three runs did.** A single v6.1 Opus run reaches the v6 three-run result on
+  12 of 13 studies. The exception is the Camerer et al. citation: the next sentence says the authors lost confidence in
+  "their original 2012 findings", while their reply withdraws only The Thinker finding. v6.1 Opus calls this a fix
+  and the reconciled v6.1 card agrees; the v6 reconciliation had not counted it, because only the reply's opening
+  paragraph is available.
+- **Opus asked for a second look on 7 of 10 articles.** None of the seven reconciled cards differs from Opus's single
+  run in class, strength, tier or action. The reconciliations changed details only: one replication coded as
+  qualifying rather than confirming (Organ donation; the strength stays optional), one article scope, wider claim
+  quotes, and one source dropped from a draft. No reconciled draft has validation errors.
+- Sol (`gpt-6.2-sol`) still calls most studies a fix under v6.1 (9 of 10 escalated studies). Neon kept Opus's
+  reading on each of these.
+- **Usage for the follow-up** (whole accounts, including other threads, so upper bounds): Claude Max 7-day meter
+  18% → 19% (taken after the Opus agents had started), Codex weekly 23% → 24%, Antigravity Gemini weekly remaining
+  63% → 62%. The 10 Opus page runs used about 0.96 million sub-agent tokens.
