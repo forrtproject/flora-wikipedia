@@ -293,7 +293,8 @@ const RESULT = {confirmed: ['✓ Confirmed', 'ok'], contradicted: ['✗ Contradi
 const RESULT_WORD = {confirmed: 'confirmed', contradicted: 'contradicted', not_in_source: 'not in the source', source_unavailable: 'source not obtained'};
 
 // A close call the AI flagged (brief v6.1): the one specific question its strength or proposal turns on.
-const closeCall = s => s.close_call?.flagged && s.close_call.call ? [`Close call (the AI could not settle this): ${s.close_call.call}`] : [];
+const plainCodes = t => t.replace(/\b(fix|recommended_addition|optional_addition|no_change|narrow_claim|remove_citation|contextualise|talk_page|listed_only|already_reported|confirms_claim|named_without_finding|tests_other_claim|reproduction_confirms|not_applicable)\b/g, m => m.replace(/_/g, ' '));
+const closeCall = s => s.close_call?.flagged && s.close_call.call ? [`Close call (the AI could not settle this): ${plainCodes(s.close_call.call)}`] : [];
 // "Your call": the editorial questions the AI could not settle about the suggestion above.
 function yourCallBlock(it) {
   const s = it.suggestion, judge = [...(s.required_checks || []), ...closeCall(s)];

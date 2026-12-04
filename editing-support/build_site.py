@@ -308,7 +308,8 @@ def label_no_change(items):
     label_overrides.json that the v5 fields cannot support."""
     overrides = {o['card_id']: o for o in json.loads((HERE / 'label_overrides.json').read_text())}
     known = {it['card_id'] for it in items}
-    if set(overrides) - known:
+    pre_v6 = any('brief_version' not in it['suggestion'] for it in items)  # overrides only concern pre-v6 card sets
+    if pre_v6 and set(overrides) - known:
         raise ValueError(f'Label override for an unknown card: {sorted(set(overrides) - known)}')
     for it in items:
         s = it['suggestion']
@@ -352,8 +353,8 @@ def apply_text_overrides(cards):
     by_id = {c['card_id']: c for c in cards if 'brief_version' not in c['suggestion']}
     for o in json.loads((HERE / 'text_overrides.json').read_text()):
         label = f"{o['card_id']}:{o['field']}"
-        if o['card_id'] not in by_id and o['card_id'] in {c['card_id'] for c in cards}:
-            continue  # shown from a v6 draft
+        if o['card_id'] not in by_id and (not by_id or o['card_id'] in {c['card_id'] for c in cards}):
+            continue  # shown from a v6 draft, or a card set with no pre-v6 drafts at all
         try:
             target = by_id[o['card_id']]
             keys = [int(k) if k.isdigit() else k for k in
