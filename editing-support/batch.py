@@ -2,8 +2,9 @@
 """Drive one batch of the full coding run (brief v6.1): finish a batch's articles before starting the next.
 
 Steps for batch N (each restartable; drafting itself is done by Opus sub-agents the orchestrating session starts):
-  prepare N     evidence packets, free full texts and review checks, blinded drafting copies, Opus prompts
-                (drafts/bN_opus/page_<id>.prompt.txt)
+  prepare N [--cached-only]
+                evidence packets, free full texts and review checks, blinded drafting copies, Opus prompts
+                (drafts/bN_opus/page_<id>.prompt.txt); --cached-only skips pages that still need OpenAlex
   assign N      point the batch's cards at their Opus drafts in route_assignment.json
   status N      what is drafted and validated, and how many close calls were flagged
 One Opus run per article (docs/one-vs-three-run-test.md: second runs and reconciliation changed no outcome).
@@ -15,6 +16,7 @@ import subprocess
 import sys
 
 from common import PACKETS, ROOT, RUN, dump_json, load_json
+from evidence import slug
 from make_prompt import page_prompt
 from validate import check
 
@@ -40,14 +42,26 @@ def run(*cmd):
     subprocess.run([sys.executable, *map(str, cmd)], cwd=ROOT, check=True)
 
 
-def prepare(n):
+def cached(packet):
+    """True if the packet's source records and review search are already cached (no OpenAlex calls needed)."""
+    o = packet['original_doi'].lower()
+    return all((RUN / 'cache' / 'sources' / f'{slug(d)}.json').exists()
+               for d in [o] + [q['doi_r_norm'] for q in packet['pairs']]) and \
+        (RUN / 'cache' / 'secondary' / f'{slug(o)}.json').exists()
+
+
+def prepare(n, cached_only=False):
     sel = pages(n)
-    packets = {p['packet_id']: p for p in json.loads(PACKETS.read_text())}
     by_page = {}
-    for p in packets.values():
+    for p in json.loads(PACKETS.read_text()):
         if p['language'] == 'en':
-            by_page.setdefault(str(p['pageid']), []).append(p['packet_id'])
-    cards = [c for s in sel for c in by_page[str(s['pageid'])]]
+            by_page.setdefault(str(p['pageid']), []).append(p)
+    if cached_only:  # e.g. while the OpenAlex daily budget is spent
+        later = [s for s in sel if not all(map(cached, by_page[str(s['pageid'])]))]
+        sel = [s for s in sel if s not in later]
+        print(f'held back until their OpenAlex lookups are cached: {len(later)} pages:',
+              ' '.join(str(s['pageid']) for s in later))
+    cards = [p['packet_id'] for s in sel for p in by_page[str(s['pageid'])]]
     run('evidence.py', '--only', *cards)
     run('check_reviews.py', *cards)  # free full texts for the packets' own sources, then review checks
     run('evidence.py', '--only', *cards)  # fold the new texts and review checks into the packets
@@ -89,6 +103,10 @@ def status(n):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 3 or sys.argv[1] not in ('prepare', 'assign', 'status'):
+    args = [a for a in sys.argv[1:] if a != '--cached-only']
+    if len(args) != 2 or args[0] not in ('prepare', 'assign', 'status'):
         raise SystemExit(__doc__)
-    globals()[sys.argv[1]](int(sys.argv[2]))
+    if args[0] == 'prepare':
+        prepare(int(args[1]), '--cached-only' in sys.argv)
+    else:
+        globals()[args[0]](int(args[1]))

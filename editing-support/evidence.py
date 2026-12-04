@@ -172,7 +172,8 @@ def fetch_source(doi):
         rec['errors'].append(f'openalex: {e}')
     rec['evidence_level'] = ('full_text' if rec.get('fulltext_path') else
                              'abstract' if rec.get('abstract') else 'metadata_only')
-    dump_json(path, rec)
+    if not any('429' in e for e in rec['errors']):  # a spent rate budget is retried on the next run
+        dump_json(path, rec)
     return with_skill_fulltext(rec)
 
 
@@ -240,7 +241,8 @@ def secondary_candidates(orig, reps):
                             abstract=inverted_to_text(w.get('abstract_inverted_index'))[:2500],
                             evidence_level='abstract' if w.get('abstract_inverted_index') else 'metadata_only',
                             retrieved_at=now(), status='candidate lead; not inspected or verified for this claim'))
-    dump_json(key, out)
+    if not any('error' in o for o in out):  # a failed search is retried on the next run
+        dump_json(key, out)
     return out
 
 

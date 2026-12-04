@@ -2,7 +2,7 @@
 import collections
 import csv
 
-from common import AUDIT, RUN, SEARCH, load_json
+from common import AUDIT, ROOT, RUN, SEARCH, load_json
 
 STRATUM = {'central_effect': 'Effect or study article', 'broad_topic': 'Broad topic article', 'biography': 'Biography',
            'biomedical': 'Biomedical (gene, drug or protein)', 'history_list': 'History, timeline or list article',
@@ -233,7 +233,7 @@ def about_md(data):
           'python3 editing-support/tests/test_edit_prototype.py', '```', '',
           '`editing-support/run_route.py` reruns the AI assessments. It can resume, and skips saved results that already '
           'parse. The instructions, settings and full AI outputs, including the earlier draft wording, are archived '
-          'in `editing-support/runs/edit-prototype-en` (instruction files in `drafts/claude/*.prompt.txt`, everything else in '
+          f"in `{RUN.relative_to(ROOT.parent)}` (instruction files in `drafts/*/*.prompt.txt`, everything else in "
           '`archive/`) and are not part of the downloads.', '',
           '## What still needs people',
           '- Read the article, its talk page and the full sources before acting, and check every fact your edit relies on.',

@@ -93,7 +93,10 @@ def http_get(url, params=None, host_interval=1.0, accept='application/json', ret
     throttle = _THROTTLES.setdefault(host, Throttle(host_interval))
     for attempt in range(retries):
         throttle.wait()
-        req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept': accept})
+        headers = {'User-Agent': UA, 'Accept': accept}
+        if host == 'api.openalex.org' and os.environ.get('OPENALEX_API_KEY'):  # own free budget; header keeps it out of logs
+            headers['Authorization'] = 'Bearer ' + os.environ['OPENALEX_API_KEY']
+        req = urllib.request.Request(url, headers=headers)
         try:
             deadline = time.monotonic() + max_seconds
             with urllib.request.urlopen(req, timeout=30) as r:
@@ -107,8 +110,9 @@ def http_get(url, params=None, host_interval=1.0, accept='application/json', ret
                     if time.monotonic() > deadline or size > max_bytes:
                         raise TimeoutError(f'download exceeded {max_seconds}s or {max_bytes} bytes')
         except urllib.error.HTTPError as e:
-            if e.code in (429, 500, 502, 503, 504) and attempt < retries - 1:
-                time.sleep(float(e.headers.get('Retry-After') or 2 ** (attempt + 1)))
+            wait = float(e.headers.get('Retry-After') or 2 ** (attempt + 1))
+            if e.code in (429, 500, 502, 503, 504) and attempt < retries - 1 and wait <= 120:
+                time.sleep(wait)  # a longer wait (e.g. a spent daily budget) fails now instead of stalling the run
                 continue
             raise
         except TimeoutError:
