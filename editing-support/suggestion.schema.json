@@ -30,7 +30,10 @@
   ],
   "properties": {
     "brief_version": {
-      "const": "v6"
+      "enum": [
+        "v6",
+        "v6.1"
+      ]
     },
     "card_id": {
       "type": "string",
@@ -518,6 +521,42 @@
         "not_applicable"
       ],
       "description": "Main reason for no_change: the first value in this order that applies; not_applicable for any other action."
+    },
+    "second_look": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requested",
+        "reason"
+      ],
+      "description": "Brief v6.1: request an independent second coding and reconciliation when the strength or main proposal turns on an uncertain call.",
+      "properties": {
+        "requested": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "brief_version": {
+            "const": "v6.1"
+          }
+        },
+        "required": [
+          "brief_version"
+        ]
+      },
+      "then": {
+        "required": [
+          "second_look"
+        ]
+      }
+    }
+  ]
 }

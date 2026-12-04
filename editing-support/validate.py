@@ -81,6 +81,9 @@ def check(draft, pk):
         return [f'schema: {e.message} at {list(e.absolute_path)}'], warnings
     if draft['card_id'] != pk['card_id']:
         errors.append('card_id mismatch')
+    sl = draft.get('second_look')
+    if sl and sl['requested'] != bool(sl['reason'].strip()):
+        errors.append('second_look: give a reason exactly when a second look is requested')
     art = article_texts(pk)
     for c in draft['claim_sites']:
         q = norm(c['visible_claim_quote'])

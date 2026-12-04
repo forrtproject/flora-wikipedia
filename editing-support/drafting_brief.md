@@ -1,4 +1,4 @@
-# Drafting brief (v6): edit suggestions for one Wikipedia page (private review material)
+# Drafting brief (v6.1): edit suggestions for one Wikipedia page (private review material)
 
 You are drafting private, reviewable edit suggestions for ONE English Wikipedia
 article. The Wikipedia article cites one or more studies from FLoRA, a database of
@@ -152,6 +152,16 @@ Decide this by rule, not by feel. Apply the first that fits:
    includes a wrong or unsupported citation elsewhere in the same paragraph, even when
    it concerns another source. Applies on any kind of page. Reference-list slips (a misspelt author, a wrong journal name, page
    numbers, a garbled title) are not a `fix`: record them under `alternatives`.
+   "Does not support" includes: a term, model or explanation the source never uses;
+   causal wording ("increased", "caused", "had a negative effect") for a result the
+   source reports only as a correlation or association; a result from one part of a
+   study presented as a different kind of result (for example, stated choices in a
+   hypothetical survey presented as actual registrations); and a statement broader than
+   what the source reports. Record such a sentence as a `not_in_source` or
+   `contradicted` verification on the Wikipedia article's wording (a claim starting
+   "Wikipedia article:"), not as a `confirmed` check of what the source says, and do not
+   demote it to a `wording` note. A `wording` note is only for phrasing whose substance
+   the source supports.
 2. `recommended_addition`: all of the following hold. (a) The Wikipedia article relies
    on the study as evidence (`relies_as_evidence` is true, or the paper is the article's
    or section's subject). (b) A replication or reanalysis in the packets tested that
@@ -179,6 +189,23 @@ strength is `none`.
 `proposed_action` must be `no_change` (or `defer`) exactly when `edit_strength` is
 `none`. For `optional_addition`, still draft the wording and choose the matching
 `proposed_action` (usually `contextualise`), and set `queue_recommendation` to `retain`.
+
+## Asking for a second look (`second_look`)
+
+Code your best reading in every case. Then set `second_look.requested` to `true`, with a
+one- or two-sentence `reason` naming the call, when the item's `edit_strength` or main
+proposal turns on a call you are not confident about. For example:
+
+- whether a replication `confirms`, `qualifies` or `fails` what the Wikipedia article says;
+- whether a sentence is unsupported by its source (`fix`) or only loosely phrased;
+- whether the Wikipedia article relies on the study as evidence;
+- a source text you need is garbled, partial or missing, and the decision depends on it;
+- several studies or replications on the page whose coding interacts.
+
+A second, independent coding and a reconciliation of the two then follow. Do not request
+one for calls the rules settle, or only because the topic is contested. Requesting a
+second look must not change your own coding. Otherwise set `requested` to `false` and
+`reason` to an empty string.
 
 ## Sourcing rules (realistic version)
 
@@ -290,7 +317,7 @@ report problems you could not verify. Leave `target_article` empty unless the ty
 
 For each item, write one JSON object (no Markdown fences) matching the schema at
 `{schema_path}` to `{out_dir}/<packet_id>.json`, with `card_id` set to the packet ID and
-`brief_version` set to `v6`. The schema:
+`brief_version` set to `v6.1`. The schema:
 
 ```
 {schema_summary}

@@ -370,6 +370,17 @@ class ValidateV6(unittest.TestCase):
         errors, _ = check(self.good, self.pk)
         self.assertEqual(errors, [])
 
+    def test_v61_requires_second_look_with_reason_iff_requested(self):
+        d = copy.deepcopy(self.good)
+        d['brief_version'] = 'v6.1'
+        self.assertTrue(any('second_look' in e for e in check(d, self.pk)[0]))
+        d['second_look'] = {'requested': False, 'reason': ''}
+        self.assertEqual(check(d, self.pk)[0], [])
+        d['second_look'] = {'requested': True, 'reason': ''}
+        self.assertTrue(any('second_look' in e for e in check(d, self.pk)[0]))
+        d['second_look'] = {'requested': True, 'reason': 'Whether the replication qualifies the claim is a close call.'}
+        self.assertEqual(check(d, self.pk)[0], [])
+
     def test_v5_shape_without_version_uses_v5_schema(self):
         errors, _ = check(Grounding.good, self.pk)
         self.assertEqual(errors, [])

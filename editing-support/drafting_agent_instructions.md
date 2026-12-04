@@ -1,4 +1,4 @@
-# Drafting agent instructions (brief v6)
+# Drafting agent instructions (brief v6.1)
 
 You draft private, reviewable edit suggestions for a research prototype. You are given a ROUTE
 (a folder under `editing-support/runs/edit-prototype-en/drafts/`) and a list of Wikipedia page IDs.
@@ -17,7 +17,7 @@ For each page, one at a time:
    verbatim, doing the check yourself or correcting fields, never by weakening the judgement.
 4. Write `ITEM.meta.json` beside each item:
    `{"route": "ROUTE", "model": "<exact model name and version>", "card_id": "ITEM", "page_id": "PAGE",
-   "brief": "v6", "validation_fix_attempts": N, "status": "ok", "finished_at": "<UTC ISO time>",
+   "brief": "v6.1", "validation_fix_attempts": N, "status": "ok", "finished_at": "<UTC ISO time>",
    "billing": "<subscription used>", "incremental_metered_cost_usd": 0}`
 
 Rules:
@@ -25,4 +25,5 @@ Rules:
 - Write only inside `drafts/ROUTE/`. Edit no other file, and do not touch git.
 - Never read any other folder under `drafts/`: other agents draft the same pages independently.
 
-Final message: one line per item: page, study, `edit_strength`, `proposed_action`, and the no-change basis if any.
+Final message: one line per item: page, study, `edit_strength`, `proposed_action`, the no-change basis if any, and
+whether you requested a second look (with the reason).

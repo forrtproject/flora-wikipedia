@@ -1,4 +1,4 @@
-# Reconciliation brief (brief v6): one joint suggestion from two independent drafts
+# Reconciliation brief (brief v6.1): one joint suggestion from two independent drafts
 
 Two drafting agents coded the same Wikipedia article independently, from the same evidence packets
 and the same drafting brief. Your job is to produce one joint suggestion per item that is as accurate
@@ -39,7 +39,9 @@ The drafts are in random order. Their authorship is withheld; do not guess it.
 ## Output
 
 For each item, write the joint suggestion to `{out_dir}/<item>.json`: one JSON object matching the
-schema in the drafting prompt, `card_id` set to the item ID and `brief_version` set to `v6`.
+schema in the drafting prompt, `card_id` set to the item ID and `brief_version` set to `v6.1`.
+Set `second_look.requested` to `true` if either draft requested a second look, with the drafts' reasons
+combined in `reason`; it records why the page was reconciled. It is not a material difference.
 
 Validate each file from `/home/lukas/Documents/Coding/flora-wikipedia/editing-support`:
 `python3 validate.py {out_dir_rel}/<item>.json`
