@@ -12,6 +12,7 @@ import argparse
 import collections
 import csv
 import json
+import pathlib
 import re
 
 from common import (LIST_SECTIONS, HEALTH_TERMS, PACKETS, RUN, categories, dump_json, is_biography,
@@ -110,9 +111,34 @@ def select(rows, n_pages):
     return chosen[:n_pages]
 
 
+def select_all(rows, batch_size, first=()):
+    """Every page, in batches: pages listed in `first` (in their order), then pages with a visible claim, then
+    list, bibliography and hidden-comment pages; hash order within each group (never outcome)."""
+    by_page = collections.defaultdict(list)
+    for r in rows:
+        by_page[r['pageid']].append(r)
+    first = [str(p) for p in first if str(p) in by_page]
+
+    def rep(pid):
+        return sorted(by_page[pid], key=lambda r: (r['context_kind'] != 'inline', r['order']))[0]
+
+    def group(r):
+        if r['pageid'] in first:
+            return 0
+        return 1 if r['context_kind'] == 'inline' and r['page_kind'] != 'history_list' else 2
+
+    pool = sorted((rep(pid) for pid in by_page),
+                  key=lambda r: (group(r), first.index(r['pageid']) if r['pageid'] in first else 0, r['order']))
+    return [{**r, 'stratum': r['page_kind'] if group(r) < 2 else 'list_or_bibliography',
+             'priority_group': group(r), 'batch': i // batch_size + 1} for i, r in enumerate(pool)]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--pages', type=int, default=52)
+    ap.add_argument('--all', action='store_true', help='select every page, in batches (full coding run)')
+    ap.add_argument('--batch-size', type=int, default=50)
+    ap.add_argument('--first', type=pathlib.Path, help='selection.json whose pages go first (e.g. the cards already shown)')
     a = ap.parse_args()
     packets = [p for p in json.loads(PACKETS.read_text()) if p['language'] == 'en']
     rows = features(packets)
@@ -121,6 +147,17 @@ def main():
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
+    if a.all:
+        first = [s['pageid'] for s in json.loads(a.first.read_text())['pages']] if a.first else []
+        chosen = select_all(rows, a.batch_size, first)
+        dump_json(RUN / 'selection.json', dict(
+            salt=SALT, batch_size=a.batch_size, first_pages=len(first),
+            rule='Every page. Batches in this order: pages carried over from the earlier card set; pages citing a study '
+            'for a visible claim; list, bibliography and hidden-comment pages. SHA-256 order of salt+packet_id within each '
+            'group (outcome-blind); focal packet per page prefers inline (visible-claim) contexts.', pages=chosen))
+        print(len(chosen), 'pages in', max(r['batch'] for r in chosen), 'batches;',
+              dict(collections.Counter(r['priority_group'] for r in chosen)))
+        return
     chosen = select(rows, a.pages)
     dump_json(RUN / 'selection.json', dict(
         salt=SALT, quotas=dict(QUOTAS), rule='Outcome-blind: strata filled in SHA-256 order of salt+packet_id; '

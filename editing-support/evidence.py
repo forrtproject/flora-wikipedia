@@ -16,7 +16,7 @@ import re
 import subprocess
 import urllib.parse
 
-from common import RUN, PACKETS, dump_json, http_get, load_json, wikitext, wikitext_meta
+from common import AUDIT, RUN, PACKETS, SEARCH, dump_json, http_get, load_json, wikitext, wikitext_meta
 import wikitext_render as wr
 
 CACHE = RUN / 'cache'
@@ -347,7 +347,7 @@ def build_packet(sel, packet, live):
         article_plain=article_plain,
         replication_mentions=mentions,
         secondary_leads=secondary_candidates(orig, rsrc),
-        audit=dict(run='runs/english-full-gh/en', packet_source='runs/editathon-review/packets.json'))
+        audit=dict(run=str(AUDIT.relative_to(SEARCH)), packet_source=str(PACKETS.relative_to(SEARCH))))
 
 
 def render_md(pk):

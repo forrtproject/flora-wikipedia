@@ -5,6 +5,7 @@ It never writes to those namespaces, to Wikipedia, or to Wikidata.
 """
 import hashlib
 import json
+import os
 import pathlib
 import re
 import time
@@ -13,10 +14,11 @@ import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent  # editing-support/
 SEARCH = ROOT.parent / 'search'
-AUDIT = SEARCH / 'runs/english-full-gh/en'
+# A data refresh is a new audit run, packet set and prototype run directory; these variables select one.
+AUDIT = pathlib.Path(os.environ.get('FLORA_AUDIT', SEARCH / 'runs/english-full-gh/en'))
 WIKITEXT = AUDIT / 'cache/wikitext/en'
-PACKETS = SEARCH / 'runs/editathon-review/packets.json'
-RUN = ROOT / 'runs/edit-prototype-en'
+PACKETS = pathlib.Path(os.environ.get('FLORA_PACKETS', SEARCH / 'runs/editathon-review/packets.json'))
+RUN = pathlib.Path(os.environ.get('FLORA_RUN', ROOT / 'runs/edit-prototype-en'))
 UA = 'FLoRA-Wikipedia-Edit-Prototype/0.1 (private research prototype; https://github.com/forrtproject/flora-wikipedia)'
 
 LIST_SECTIONS = {'further reading', 'references', 'selected publications', 'bibliography',
