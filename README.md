@@ -6,12 +6,13 @@ unsuccessfully, without mentioning the replication. This project uses
 Library of Reproduction and Replication Attempts, to find those citations and to help editors decide
 whether and how an article should change.
 
-It has two parts:
+It has three parts:
 
 | Folder | What it does | Status |
 |---|---|---|
 | [`search/`](search/) | Finds Wikipedia articles that cite a FLoRA original study by DOI and checks whether the paired replication is cited on the same page (English and Spanish). | Full English and Spanish audits complete (October 2026) |
 | [`editing-support/`](editing-support/) | Turns the English audit into one review card per article: what the article claims, what the original and replication found, and whether an edit is warranted. | Work-in-progress prototype at **https://forrt.org/flora-wikipedia/** |
+| [`protection/`](protection/) | Checks whether the review-card articles are protected, that is, whether new accounts can edit them directly or must propose changes on the talk page. | Table for the current 52 card articles (4 December 2026) |
 
 ## Editing support: review cards
 
@@ -59,6 +60,7 @@ See [`search/README.md`](search/README.md) for setup, commands, outputs and limi
 ```
 search/            R audit pipeline, review-queue scripts, tests, archived May 2026 pilot
 editing-support/   review-card prototype: evidence packets, drafting brief, site builder, tests
+protection/        page-protection check for the review-card articles: script, table, tests
 docs/              edit-a-thon programme plan, shared by both parts
 ```
 
@@ -67,6 +69,6 @@ Each part keeps its run products in its own `runs/` folder (`search/runs/`,
 The editing support reads the English audit from `search/runs/english-full-gh/` and the
 review queue from `search/runs/editathon-review/`.
 
-Neither part edits Wikipedia or Wikidata or sends messages. The earlier static demo
+No part edits Wikipedia or Wikidata or sends messages. The earlier static demo
 pages are in
 [LukasWallrich/flora-wikipedia-demo](https://github.com/LukasWallrich/flora-wikipedia-demo).
