@@ -107,7 +107,9 @@ def about_md(data):
          'automatic check confirms that each quote appears word for word in the source; it cannot confirm that the '
          'AI read it correctly. Papers we could not obtain are listed in `papers-not-obtained.csv` in the downloads.', '',
          'For each replication we also looked for review articles: first works that cite both the original and the '
-         'replication, then reviews of the original. We searched their text for the replication. Suggestions cite '
+         'replication, then reviews and meta-analyses of the original (works OpenAlex labels as reviews, or whose title says '
+         "they are a review or meta-analysis; OpenAlex's label alone misses many). We searched their text for the "
+         'replication. Suggestions cite '
          'only sources that were read, and each point names a specific sentence, source or fact. Where no review '
          'covers a replication, the suggestion stays within what exists: narrowing the claim to the cited study, an '
          'attributed sentence about the replication on an article about that effect, or no change.', '',

@@ -205,10 +205,26 @@ def try_pdf(rec, url):
         rec['errors'].append(f'oa pdf: {e}')
 
 
-def secondary_candidates(orig, reps):
-    """Reviews citing the original, and any works citing both original and a replication.
+REVIEW_TITLE = re.compile(r'\b(reviews?|meta-?analy\w*|systematic review|overview|state of the (art|science)|research synthesis)\b', re.I)
+LEAD_FIELDS = 'id,doi,title,type,publication_year,cited_by_count,abstract_inverted_index'
 
-    These are leads for human source-finding, metadata/abstract only.
+
+def lead(w, why, **extra):
+    return dict(why=why, openalex=w['id'], doi=(w.get('doi') or '').replace('https://doi.org/', ''),
+                title=w.get('title'), type=w.get('type'), year=w.get('publication_year'),
+                cited_by=w.get('cited_by_count'), **extra,
+                abstract=inverted_to_text(w.get('abstract_inverted_index'))[:2500],
+                evidence_level='abstract' if w.get('abstract_inverted_index') else 'metadata_only',
+                retrieved_at=now(), status='candidate lead; not inspected or verified for this claim')
+
+
+def secondary_candidates(orig, reps):
+    """Works citing both the original and any of its replications, and reviews citing the original.
+
+    Two OpenAlex filter queries per original. OpenAlex's 'review' type misses many reviews and meta-analyses in
+    ordinary journals, so the second query takes the 200 most-cited works citing the original and keeps those
+    typed 'review' or titled as a review or meta-analysis. These are leads for human source-finding,
+    metadata/abstract only.
     """
     oid = (orig.get('openalex') or {}).get('id', '').rsplit('/', 1)[-1]
     if not oid:
@@ -218,29 +234,29 @@ def secondary_candidates(orig, reps):
     if cached is not None:
         return cached
     out, seen = [], set()
-    queries = [('review citing original', f'cites:{oid},type:review')]
-    for r in reps:
-        rid = (r.get('openalex') or {}).get('id', '').rsplit('/', 1)[-1]
-        if rid:
-            queries.append((f"cites original and replication {r['doi']}", f'cites:{oid},cites:{rid}'))
-    for why, flt in queries[:3]:
+    rids = {(r.get('openalex') or {}).get('id', '').rsplit('/', 1)[-1]: r['doi'] for r in reps}
+    rids.pop('', None)
+
+    def query(flt, per_page, select):
         try:
-            res = json.loads(logged_get('https://api.openalex.org/works', dict(
-                filter=flt, sort='cited_by_count:desc', per_page=5,
-                select='id,doi,title,type,publication_year,cited_by_count,abstract_inverted_index')))['results']
+            return json.loads(logged_get('https://api.openalex.org/works', dict(
+                filter=flt, sort='cited_by_count:desc', per_page=per_page, select=select)))['results']
         except Exception as e:
             out.append(dict(error=str(e), query=flt))
-            continue
-        for w in res:
-            if w['id'] in seen:
-                continue
+            return []
+
+    if rids:
+        for w in query(f"cites:{oid},cites:{'|'.join(rids)}", 5, LEAD_FIELDS + ',referenced_works'):
+            cited = [doi for rid, doi in rids.items() if f'https://openalex.org/{rid}' in (w.get('referenced_works') or [])]
             seen.add(w['id'])
-            out.append(dict(why=why, openalex=w['id'], doi=(w.get('doi') or '').replace('https://doi.org/', ''),
-                            title=w.get('title'), type=w.get('type'), year=w.get('publication_year'),
-                            cited_by=w.get('cited_by_count'),
-                            abstract=inverted_to_text(w.get('abstract_inverted_index'))[:2500],
-                            evidence_level='abstract' if w.get('abstract_inverted_index') else 'metadata_only',
-                            retrieved_at=now(), status='candidate lead; not inspected or verified for this claim'))
+            out.append(lead(w, 'cites original and replication ' + (', '.join(cited) or 'listed in FLoRA')))
+    picked = 0
+    for w in query(f'cites:{oid}', 200, LEAD_FIELDS):
+        basis = 'OpenAlex type' if w.get('type') == 'review' else 'title' if REVIEW_TITLE.search(w.get('title') or '') else None
+        if basis and w['id'] not in seen and picked < 5:
+            seen.add(w['id'])
+            picked += 1
+            out.append(lead(w, 'review citing original', review_basis=basis))
     if not any('error' in o for o in out):  # a failed search is retried on the next run
         dump_json(key, out)
     return out

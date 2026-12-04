@@ -69,6 +69,9 @@ def prepare(n, cached_only=False):
     run('evidence.py', '--only', *cards)
     run('check_reviews.py', *cards)  # free full texts for the packets' own sources, then review checks
     run('evidence.py', '--only', *cards)  # fold the new texts and review checks into the packets
+    failed = [c for c in cards if any('error' in l for l in load_json(RUN / 'evidence' / c / 'packet.json')['secondary_leads'])]
+    if failed:  # never draft from a packet whose review search failed (e.g. a spent OpenAlex budget)
+        raise SystemExit(f'review search failed for {len(failed)} cards, rerun later: {" ".join(failed)}')
     run('blind_packets.py', 'evidence_v6', *cards)
     out = RUN / 'drafts' / f'b{n}_opus'
     out.mkdir(parents=True, exist_ok=True)

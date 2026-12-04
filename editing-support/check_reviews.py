@@ -56,6 +56,9 @@ def main():
                 fetch_one(src['doi'])
         if (out_dir / f'{d.name}.json').exists():
             continue
+        if any('error' in l for l in pk['secondary_leads']):  # the lead search failed: check again after a rerun
+            print(d.name, 'skipped: review search failed', flush=True)
+            continue
         leads = [l for l in pk['secondary_leads'] if l.get('doi')]
         ordered = [l for l in leads if l['why'].startswith('cites original and replication')] + \
                   [l for l in leads if l['why'] == 'review citing original']
