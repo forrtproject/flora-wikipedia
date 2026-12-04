@@ -46,7 +46,10 @@ def mentions(text, name, year):
 def main():
     import sys
     out_dir = RUN / 'cache' / 'reviews_checked'
+    only = {a for a in sys.argv[1:] if not a.startswith('--')}  # optional card IDs
     for d in sorted((RUN / 'evidence').iterdir(), reverse='--reverse' in sys.argv):
+        if only and d.name not in only:
+            continue
         pk = json.loads((d / 'packet.json').read_text())
         for src in [pk['original']['source']] + [r['source'] for r in pk['replications']]:
             if src['evidence_level'] != 'full_text':
