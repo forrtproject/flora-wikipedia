@@ -5,7 +5,9 @@ Steps for batch N (each restartable; drafting itself is done by Opus sub-agents 
   prepare N [--cached-only]
                 evidence packets, free full texts and review checks, blinded drafting copies, Opus prompts
                 (drafts/bN_opus/page_<id>.prompt.txt); --cached-only skips pages that still need OpenAlex
-  assign N      point the batch's cards at their Opus drafts in route_assignment.json
+  fallback N PAGE...
+                prompts for pages Opus's safeguards refused, in drafts/bN_neon/ (coded by Gemini 4 Neon)
+  assign N      point the batch's cards at their drafts in route_assignment.json (Opus, else the fallback)
   status N      what is drafted and validated, and how many close calls were flagged
 One Opus run per article (docs/one-vs-three-run-test.md: second runs and reconciliation changed no outcome).
 
@@ -21,6 +23,8 @@ from make_prompt import page_prompt
 from validate import check
 
 MODEL = 'Claude Opus 5.5 (claude-opus-5-5) via Claude Code sub-agents, brief v6.1'
+# Pages Opus's safeguards refuse (e.g. the [bio] flag on cancer-biology articles) are coded by Gemini 4 Neon instead.
+FALLBACK = ('neon', 'Gemini 4 Neon (gemini-4-neon, thought level high) via Antigravity, brief v6.1')
 
 
 def pages(n):
@@ -75,14 +79,26 @@ def prepare(n, cached_only=False):
     print('pages:', ' '.join(str(s['pageid']) for s in sel))
 
 
+def fallback(n, page_ids):
+    out = RUN / 'drafts' / f'b{n}_{FALLBACK[0]}'
+    out.mkdir(parents=True, exist_ok=True)
+    for p in page_ids:
+        text, _ = page_prompt(p, out, 'evidence_v6')
+        (out / f'page_{p}.prompt.txt').write_text(text)
+    print(f'fallback prompts in {out} for pages:', ' '.join(page_ids))
+
+
 def assign(n):
     path = RUN / 'route_assignment.json'
     a = load_json(path, {'default': None, 'cards': {}, 'models': {}})
+    routes = {f'b{n}_opus': MODEL, f'b{n}_{FALLBACK[0]}': FALLBACK[1]}
     for cards in cards_on(s['pageid'] for s in pages(n)).values():
         for c in cards:
-            if (RUN / 'drafts' / f'b{n}_opus' / f'{c}.json').exists():
-                a['cards'][c] = f'b{n}_opus'
-    a.setdefault('models', {})[f'b{n}_opus'] = MODEL
+            for route in routes:
+                if (RUN / 'drafts' / route / f'{c}.json').exists():
+                    a['cards'][c] = route
+                    a.setdefault('models', {})[route] = routes[route]
+                    break
     a['second_run'] = None
     dump_json(path, a)
     status(n)
@@ -93,7 +109,8 @@ def status(n):
     done = bad = flagged = 0
     for cards in by_page.values():
         for c in cards:
-            d = load_json(RUN / 'drafts' / f'b{n}_opus' / f'{c}.json')
+            d = load_json(RUN / 'drafts' / f'b{n}_opus' / f'{c}.json') or \
+                load_json(RUN / 'drafts' / f'b{n}_{FALLBACK[0]}' / f'{c}.json')
             if d:
                 done += 1
                 bad += bool(check(d, load_json(RUN / 'evidence' / c / 'packet.json'))[0])
@@ -104,9 +121,11 @@ def status(n):
 
 if __name__ == '__main__':
     args = [a for a in sys.argv[1:] if a != '--cached-only']
-    if len(args) != 2 or args[0] not in ('prepare', 'assign', 'status'):
+    if args[:1] == ['fallback'] and len(args) > 2:
+        fallback(int(args[1]), args[2:])
+    elif len(args) != 2 or args[0] not in ('prepare', 'assign', 'status'):
         raise SystemExit(__doc__)
-    if args[0] == 'prepare':
+    elif args[0] == 'prepare':
         prepare(int(args[1]), '--cached-only' in sys.argv)
     else:
         globals()[args[0]](int(args[1]))
