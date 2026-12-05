@@ -56,6 +56,8 @@ def source_texts(pk):
         text = s.get('abstract') or ''
         if s.get('fulltext_path'):
             text += '\n' + (RUN / s['fulltext_path']).read_text(errors='replace')
+            if s.get('fulltext_extra_path'):
+                text += '\n' + (RUN / s['fulltext_extra_path']).read_text(errors='replace')
             reading = RUN / 'cache' / 'fulltext_reading' / f"{_doi_slug(s['doi'])}.txt"
             if reading.exists():
                 text += '\n' + reading.read_text(errors='replace')

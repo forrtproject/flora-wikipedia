@@ -115,6 +115,10 @@ def with_skill_fulltext(rec):
                     fulltext_source=(f"PDF supplied by the {info['supplied_by']} ({info.get('version', 'version unrecorded')})"
                                      if info.get('supplied_by') else
                                      f"Free copy found by source search ({info.get('version', 'version unrecorded')}): {info.get('url', '')}"))
+    if rec.get('fulltext_path') and p.exists() and not supplement_only(p) and str(p.relative_to(RUN)) != rec['fulltext_path'] \
+            and p.stat().st_size > 1.5 * (RUN / rec['fulltext_path']).stat().st_size:
+        # e.g. Europe PMC text drops figure and table labels that the PDF keeps (Holzmeister 2024's per-study results)
+        rec = dict(rec, fulltext_extra_path=str(p.relative_to(RUN)))
     if rec.get('fulltext_path') or not p.exists():
         return rec
     rec = dict(rec, fulltext_path=str(p.relative_to(RUN)))
@@ -407,7 +411,8 @@ def render_md(pk):
                f"Updates/relations (Crossref): {json.dumps(c.get('update_to') or [])} {json.dumps(c.get('relation') or {})[:300]}",
                f"OpenAlex: {json.dumps(s.get('openalex') or {})}",
                f"Evidence level available to you: {s['evidence_level'].upper()}"
-               + (f" — full text file: {s['fulltext_path']} ({s['fulltext_source']})" if s.get('fulltext_path') else ''),
+               + (f" — full text file: {s['fulltext_path']} ({s['fulltext_source']})" if s.get('fulltext_path') else '')
+               + (f"; a longer PDF text with figure and table labels: {s['fulltext_extra_path']}" if s.get('fulltext_extra_path') else ''),
                f"Retrieved: {s['retrieved_at']}"]
         if s.get('abstract'):
             out += [f"### Abstract ({s['abstract_source']})", s['abstract']]
