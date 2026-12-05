@@ -34,8 +34,8 @@ def ref_names_with(text, doi):
 
 
 def named_ref_reuses(text, name):
-    pat = r'<ref\s+name\s*=\s*"?' + re.escape(name) + r'"?\s*/>'
-    return [m.start() for m in re.finditer(pat, text, re.I)]
+    pat = r'<(?i:ref\s+name)\s*=\s*"?' + re.escape(name) + r'"?\s*/>'  # ref names are case-sensitive in MediaWiki
+    return [m.start() for m in re.finditer(pat, text)]
 
 
 def named_refs(text):

@@ -31,6 +31,10 @@ class Render(unittest.TestCase):
         self.assertEqual(wr.ref_names_with(wt, '10.5/ABC'), ['x'])
         self.assertEqual(len(wr.named_ref_reuses(wt, 'x')), 2)
 
+    def test_named_reuse_is_case_sensitive(self):
+        wt = 'A.<ref name="pennycook">{{cite|doi=10.1/a}}</ref> B.<ref name="Pennycook" /> C.<REF NAME=pennycook/>'
+        self.assertEqual(len(wr.named_ref_reuses(wt, 'pennycook')), 1)
+
     def test_quote_template_and_piped_links_survive(self):
         wt = '{{quote|They can "[[Fake it till you make it|fake it]]" daily.}}'
         self.assertIn('fake it', wr.plain(wt))

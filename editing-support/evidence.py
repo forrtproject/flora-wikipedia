@@ -72,7 +72,12 @@ def jats_to_text(xml):
 
 # Files the download-paper skill returned that are supplementary material only (judged and verified on
 # 2026-10-06); they are offered to drafters but do not raise the evidence level.
-SUPPLEMENT_ONLY = {'10.1038/ng.2802', '10.1038/nature08833', '10.1038/s41562-018-0399-z', '10.1037/edu0000141'}
+SUPPLEMENT_HEAD = re.compile(r'(?<!view )\bsupplement(ary|al)\s+(information|materials?)\b', re.I)
+
+
+def supplement_only(path):
+    """True if a downloaded text is the paper's supplement, not the article: it opens with that heading."""
+    return path.exists() and bool(SUPPLEMENT_HEAD.search(re.sub(r'\s+', ' ', path.read_text(errors='replace')[:400])[:300]))
 
 
 def _hunt_results():
@@ -104,7 +109,7 @@ def with_skill_fulltext(rec):
     p = CACHE / 'fulltext_skill' / f"{slug(rec['doi'])}.txt"
     hunted = CACHE / 'fulltext_hunt' / f"{slug(rec['doi'])}.txt"
     # A verified manuscript from the source search beats a skill download that held only the supplement.
-    if not rec.get('fulltext_path') and hunted.exists() and (not p.exists() or rec['doi'].lower() in SUPPLEMENT_ONLY):
+    if not rec.get('fulltext_path') and hunted.exists() and (not p.exists() or supplement_only(p)):
         info = HUNT.get(rec['doi'].lower(), {})
         return dict(rec, fulltext_path=str(hunted.relative_to(RUN)), evidence_level='full_text',
                     fulltext_source=(f"PDF supplied by the {info['supplied_by']} ({info.get('version', 'version unrecorded')})"
@@ -113,7 +118,7 @@ def with_skill_fulltext(rec):
     if rec.get('fulltext_path') or not p.exists():
         return rec
     rec = dict(rec, fulltext_path=str(p.relative_to(RUN)))
-    if rec['doi'].lower() in SUPPLEMENT_ONLY:
+    if supplement_only(p):
         rec['fulltext_source'] = 'Supplementary material only (via download-paper skill); the article itself was not read'
     else:
         rec['fulltext_source'] = 'PDF via download-paper skill (fetchpdf open-access chain); may be a preprint or author manuscript'
