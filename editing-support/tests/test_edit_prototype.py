@@ -35,6 +35,15 @@ class Render(unittest.TestCase):
         wt = '{{quote|They can "[[Fake it till you make it|fake it]]" daily.}}'
         self.assertIn('fake it', wr.plain(wt))
 
+    def test_stray_less_than_keeps_following_text(self):
+        # A "<" in a formula or in prose once swallowed everything up to the next ">", sections away.
+        wt = ('Output <math>H_1</math> if <math>p < \\alpha</math>.\n\n== History ==\nKept text.'
+              '<ref>{{cite journal|doi=10.1/x}}</ref> Also p < 0.05 here.<br/> Later > text.')
+        out = wr.plain(wt)
+        for kept in ('p < \\alpha', 'History', 'Kept text.', 'p < 0.05 here.', 'Later > text.'):
+            self.assertIn(kept, out)
+        self.assertNotIn('<br', out)
+
     def test_comments_removed(self):
         self.assertNotIn('hidden', wr.plain('Visible <!-- hidden doi:10.1/x --> text'))
 

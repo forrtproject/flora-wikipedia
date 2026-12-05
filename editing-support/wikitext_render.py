@@ -68,6 +68,9 @@ def plain(wt, refs=None, focal_dois=(), other_dois=()):
         return mark(refs.get(name, name))
 
     s = re.sub(r'<!--.*?-->', '', wt, flags=re.S)
+    # Formulas keep their < and > (restored at the end), so tag stripping cannot run from "p < 0.05" to a later ">".
+    s = re.sub(r'<math[^>]*>(.*?)</math>', lambda m: m.group(1).replace('<', '\x00lt').replace('>', '\x00gt'),
+               s, flags=re.S | re.I)
     s = re.sub(r'<ref([^>/]*)>(.*?)</ref>', full, s, flags=re.S | re.I)
     s = re.sub(r'<ref\s+name\s*=\s*"?([^">/]+?)"?\s*/>', short, s, flags=re.I)
     s = re.sub(r'\[\[(?:File|Image|Category):(?:[^\[\]]|\[\[[^\]]*\]\])*\]\]', '', s, flags=re.I)
@@ -77,7 +80,8 @@ def plain(wt, refs=None, focal_dois=(), other_dois=()):
         s = re.sub(r'\{\{(?:[^{}])*\}\}', _template, s)
     s = re.sub(r'\[https?://\S+ ([^\]]+)\]', r'\1', s)
     s = re.sub(r"'''?", '', s)
-    s = re.sub(r'<[^>]+>', '', s)
+    s = re.sub(r'</?[A-Za-z][^<>]*>', '', s)  # only real tags: a stray "<" in prose is not one
+    s = s.replace('\x00lt', '<').replace('\x00gt', '>')
     s = re.sub(r'[ \t]+', ' ', s)
     s = re.sub(r'\n{3,}', '\n\n', s)
     return s.strip()
