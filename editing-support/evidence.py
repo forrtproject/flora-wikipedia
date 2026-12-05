@@ -119,6 +119,9 @@ def with_skill_fulltext(rec):
             and p.stat().st_size > 1.5 * (RUN / rec['fulltext_path']).stat().st_size:
         # e.g. Europe PMC text drops figure and table labels that the PDF keeps (Holzmeister 2024's per-study results)
         rec = dict(rec, fulltext_extra_path=str(p.relative_to(RUN)))
+    sup = CACHE / 'supplement' / f"{slug(rec['doi'])}.txt"
+    if sup.exists():  # per-study results of multi-study replications often sit only in the supplement (Holzmeister 2024)
+        rec = dict(rec, supplement_path=str(sup.relative_to(RUN)))
     if rec.get('fulltext_path') or not p.exists():
         return rec
     rec = dict(rec, fulltext_path=str(p.relative_to(RUN)))
@@ -412,7 +415,8 @@ def render_md(pk):
                f"OpenAlex: {json.dumps(s.get('openalex') or {})}",
                f"Evidence level available to you: {s['evidence_level'].upper()}"
                + (f" — full text file: {s['fulltext_path']} ({s['fulltext_source']})" if s.get('fulltext_path') else '')
-               + (f"; a longer PDF text with figure and table labels: {s['fulltext_extra_path']}" if s.get('fulltext_extra_path') else ''),
+               + (f"; a longer PDF text with figure and table labels: {s['fulltext_extra_path']}" if s.get('fulltext_extra_path') else '')
+               + (f"; the supplementary information (per-study results, methods): {s['supplement_path']}" if s.get('supplement_path') else ''),
                f"Retrieved: {s['retrieved_at']}"]
         if s.get('abstract'):
             out += [f"### Abstract ({s['abstract_source']})", s['abstract']]

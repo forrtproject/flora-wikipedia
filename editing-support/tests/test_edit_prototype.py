@@ -39,6 +39,10 @@ class Render(unittest.TestCase):
         wt = '{{quote|They can "[[Fake it till you make it|fake it]]" daily.}}'
         self.assertIn('fake it', wr.plain(wt))
 
+    def test_supplement_text_drops_bidi_controls(self):
+        from add_supplement import clean
+        self.assertEqual(clean('‭Hoffman‬ ‭et al. ☒'), 'Hoffman et al. ☒')
+
     def test_stray_less_than_keeps_following_text(self):
         # A "<" in a formula or in prose once swallowed everything up to the next ">", sections away.
         wt = ('Output <math>H_1</math> if <math>p < \\alpha</math>.\n\n== History ==\nKept text.'
