@@ -103,7 +103,8 @@ def with_skill_fulltext(rec):
             rec['evidence_level'] = 'abstract'
     p = CACHE / 'fulltext_skill' / f"{slug(rec['doi'])}.txt"
     hunted = CACHE / 'fulltext_hunt' / f"{slug(rec['doi'])}.txt"
-    if not rec.get('fulltext_path') and not p.exists() and hunted.exists():
+    # A verified manuscript from the source search beats a skill download that held only the supplement.
+    if not rec.get('fulltext_path') and hunted.exists() and (not p.exists() or rec['doi'].lower() in SUPPLEMENT_ONLY):
         info = HUNT.get(rec['doi'].lower(), {})
         return dict(rec, fulltext_path=str(hunted.relative_to(RUN)), evidence_level='full_text',
                     fulltext_source=(f"PDF supplied by the {info['supplied_by']} ({info.get('version', 'version unrecorded')})"
