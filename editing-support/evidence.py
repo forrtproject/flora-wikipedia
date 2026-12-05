@@ -106,6 +106,9 @@ def with_skill_fulltext(rec):
         rec = dict(rec, abstract=found['abstract'], abstract_source=found['abstract_source'])
         if rec.get('evidence_level') == 'metadata_only':
             rec['evidence_level'] = 'abstract'
+    sup = CACHE / 'supplement' / f"{slug(rec['doi'])}.txt"
+    if sup.exists():  # per-study results of multi-study replications often sit only in the supplement (Holzmeister 2024)
+        rec = dict(rec, supplement_path=str(sup.relative_to(RUN)))
     p = CACHE / 'fulltext_skill' / f"{slug(rec['doi'])}.txt"
     hunted = CACHE / 'fulltext_hunt' / f"{slug(rec['doi'])}.txt"
     # A verified manuscript from the source search beats a skill download that held only the supplement.
@@ -119,9 +122,6 @@ def with_skill_fulltext(rec):
             and p.stat().st_size > 1.5 * (RUN / rec['fulltext_path']).stat().st_size:
         # e.g. Europe PMC text drops figure and table labels that the PDF keeps (Holzmeister 2024's per-study results)
         rec = dict(rec, fulltext_extra_path=str(p.relative_to(RUN)))
-    sup = CACHE / 'supplement' / f"{slug(rec['doi'])}.txt"
-    if sup.exists():  # per-study results of multi-study replications often sit only in the supplement (Holzmeister 2024)
-        rec = dict(rec, supplement_path=str(sup.relative_to(RUN)))
     if rec.get('fulltext_path') or not p.exists():
         return rec
     rec = dict(rec, fulltext_path=str(p.relative_to(RUN)))
