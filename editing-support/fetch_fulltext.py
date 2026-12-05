@@ -7,7 +7,7 @@ macOS-only, so it is skipped here. Serial, one DOI at a time, results appended t
 ft-skill/results.jsonl (restartable). PDFs stay in the skill's private cache;
 extracted text goes to cache/fulltext_skill/ and is not redistributed.
 """
-import datetime, json, os, subprocess, time
+import datetime, json, os, subprocess, threading, time
 from common import RUN
 from evidence import slug
 
@@ -23,8 +23,12 @@ def env():
     e.pop('RESEARCHER_EMAIL', None)
     return e
 
+LOCK = threading.Lock()
+
+
 def _done():
-    return {json.loads(l)['doi'].lower(): json.loads(l) for l in OUT.open()} if OUT.exists() else {}
+    with LOCK:  # check_reviews runs several downloads at once
+        return {json.loads(l)['doi'].lower(): json.loads(l) for l in OUT.open()} if OUT.exists() else {}
 
 
 def fetch_one(doi, cards=()):
@@ -50,7 +54,7 @@ def fetch_one(doi, cards=()):
             rec['text_path'] = str((TXT / f"{slug(doi)}.txt").relative_to(RUN))
         else:
             rec['note'] = 'PDF text too short (scanned or empty)'
-    with OUT.open('a') as f:
+    with LOCK, OUT.open('a') as f:
         f.write(json.dumps(rec) + '\n')
     print('  fetched', doi, code, rec.get('chars'), rec['seconds'], flush=True)
     time.sleep(1)

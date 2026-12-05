@@ -43,42 +43,50 @@ def mentions(text, name, year):
     return hits
 
 
+WORKERS = 6  # downloads are network-bound (about a minute each); cards are independent
+
+
+def check(d, out_dir):
+    pk = json.loads((d / 'packet.json').read_text())
+    for src in [pk['original']['source']] + [r['source'] for r in pk['replications']]:
+        if src['evidence_level'] != 'full_text':
+            fetch_one(src['doi'])
+    if (out_dir / f'{d.name}.json').exists():
+        return
+    if any('error' in l for l in pk['secondary_leads']):  # the lead search failed: check again after a rerun
+        print(d.name, 'skipped: review search failed', flush=True)
+        return
+    leads = [l for l in pk['secondary_leads'] if l.get('doi')]
+    ordered = [l for l in leads if l['why'].startswith('cites original and replication')] + \
+              [l for l in leads if l['why'] == 'review citing original']
+    seen, results = set(), []
+    for lead in ordered:
+        if lead['doi'] in seen or len(results) >= MAX_LEADS:
+            continue
+        seen.add(lead['doi'])
+        text, level, path = text_for(lead['doi'], lead.get('abstract'))
+        found = []
+        for r in pk['replications']:
+            name, year = surname(r['source']), (r['source'].get('crossref') or {}).get('year')
+            for snip in mentions(text, name, year)[:2]:
+                found.append(dict(replication_doi=r['doi'], snippet=snip))
+        results.append(dict(doi=lead['doi'], title=lead['title'], year=lead['year'], type=lead['type'],
+                            evidence_level=level, text_path=path, mentions=bool(found),
+                            mentioned_replications=sorted({f['replication_doi'] for f in found}),
+                            snippets=[f['snippet'] for f in found][:3]))
+    dump_json(out_dir / f'{d.name}.json', results)
+    print(d.name, pk['page']['title'][:35], len(results), sum(r['mentions'] for r in results), flush=True)
+
+
 def main():
     import sys
+    from concurrent.futures import ThreadPoolExecutor
     out_dir = RUN / 'cache' / 'reviews_checked'
     only = {a for a in sys.argv[1:] if not a.startswith('--')}  # optional card IDs
-    for d in sorted((RUN / 'evidence').iterdir(), reverse='--reverse' in sys.argv):
-        if only and d.name not in only:
-            continue
-        pk = json.loads((d / 'packet.json').read_text())
-        for src in [pk['original']['source']] + [r['source'] for r in pk['replications']]:
-            if src['evidence_level'] != 'full_text':
-                fetch_one(src['doi'])
-        if (out_dir / f'{d.name}.json').exists():
-            continue
-        if any('error' in l for l in pk['secondary_leads']):  # the lead search failed: check again after a rerun
-            print(d.name, 'skipped: review search failed', flush=True)
-            continue
-        leads = [l for l in pk['secondary_leads'] if l.get('doi')]
-        ordered = [l for l in leads if l['why'].startswith('cites original and replication')] + \
-                  [l for l in leads if l['why'] == 'review citing original']
-        seen, results = set(), []
-        for lead in ordered:
-            if lead['doi'] in seen or len(results) >= MAX_LEADS:
-                continue
-            seen.add(lead['doi'])
-            text, level, path = text_for(lead['doi'], lead.get('abstract'))
-            found = []
-            for r in pk['replications']:
-                name, year = surname(r['source']), (r['source'].get('crossref') or {}).get('year')
-                for snip in mentions(text, name, year)[:2]:
-                    found.append(dict(replication_doi=r['doi'], snippet=snip))
-            results.append(dict(doi=lead['doi'], title=lead['title'], year=lead['year'], type=lead['type'],
-                                evidence_level=level, text_path=path, mentions=bool(found),
-                                mentioned_replications=sorted({f['replication_doi'] for f in found}),
-                                snippets=[f['snippet'] for f in found][:3]))
-        dump_json(out_dir / f'{d.name}.json', results)
-        print(d.name, pk['page']['title'][:35], len(results), sum(r['mentions'] for r in results), flush=True)
+    dirs = [d for d in sorted((RUN / 'evidence').iterdir(), reverse='--reverse' in sys.argv) if not only or d.name in only]
+    with ThreadPoolExecutor(WORKERS) as pool:
+        for f in [pool.submit(check, d, out_dir) for d in dirs]:
+            f.result()  # re-raise any error
 
 
 if __name__ == '__main__':
