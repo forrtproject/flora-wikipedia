@@ -11,8 +11,10 @@ packets' own sources. Restartable: downloads are logged in ft-skill/results.json
 """
 import json
 import re
+import urllib.parse
 
-from common import RUN, dump_json, load_json
+from common import RUN, dump_json, http_get, load_json
+from evidence import slug
 from fetch_fulltext import fetch_one
 from validate import norm
 
@@ -26,9 +28,29 @@ def text_for(doi, abstract):
     return abstract or '', 'abstract' if abstract else 'metadata_only', ''
 
 
-def surname(source):
-    authors = (source.get('crossref') or {}).get('authors') or []
-    return authors[0].split()[-1] if authors and authors[0] else ''
+def datacite(doi):
+    """First creator's family name and year from DataCite, for DOIs Crossref does not know (OSF, Dataverse)."""
+    path = RUN / 'cache' / 'datacite' / f'{slug(doi)}.json'
+    rec = load_json(path)
+    if rec is None:
+        try:
+            a = json.loads(http_get(f'https://api.datacite.org/dois/{urllib.parse.quote(doi, safe="")}'))['data']['attributes']
+            c = (a.get('creators') or [{}])[0]
+            name = c.get('familyName') or ((c.get('name') or '').split(',')[0].split() or [''])[-1]
+            rec = dict(surname=name, year=a.get('publicationYear'))
+        except Exception as e:  # noqa: BLE001 - not a DataCite DOI either
+            rec = dict(surname='', year=None, error=str(e)[:200])
+        dump_json(path, rec)
+    return rec
+
+
+def surname_year(source):
+    cr = source.get('crossref') or {}
+    authors = cr.get('authors') or []
+    if authors and authors[0] and cr.get('year'):
+        return authors[0].split()[-1], cr['year']
+    dc = datacite(source['doi'])
+    return dc.get('surname') or '', dc.get('year') or ((source.get('openalex') or {}).get('publication_year'))
 
 
 def mentions(text, name, year):
@@ -67,7 +89,7 @@ def check(d, out_dir):
         text, level, path = text_for(lead['doi'], lead.get('abstract'))
         found = []
         for r in pk['replications']:
-            name, year = surname(r['source']), (r['source'].get('crossref') or {}).get('year')
+            name, year = surname_year(r['source'])
             for snip in mentions(text, name, year)[:2]:
                 found.append(dict(replication_doi=r['doi'], snippet=snip))
         results.append(dict(doi=lead['doi'], title=lead['title'], year=lead['year'], type=lead['type'],
