@@ -38,7 +38,10 @@ def two_run_text(c, disagree):
 def single_run_text(c, cards):
     close = sum(bool((card['suggestion'].get('close_call') or {}).get('flagged')) for card in cards)
     judged = c.get('no_change_tier', {}).get('judgement_call', 0)
-    return ['Each study was assessed once, by Claude Opus 5.5 (brief v6.1). A test on 10 articles found that a second, '
+    neon = sum(n for r, n in c.get('route', {}).items() if r.endswith('_neon'))
+    fallback = (f' Opus refused {neon} studies on cancer-biology pages under its safety rules; Gemini 4 Neon assessed '
+                'those, with the same brief.') if neon else ''
+    return ['Each study was assessed once, by Claude Opus 5.5 (brief v6.1).' + fallback + ' A test on 10 articles found that a second, '
             'independent assessment and a reconciliation changed no outcome. Where the AI could not settle one specific '
             f"point that the strength or the main suggestion turns on, the card names it as a close call ({close} of "
             f"{len(cards)} studies). Contributors should settle these first.", '',
