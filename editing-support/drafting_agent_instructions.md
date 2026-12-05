@@ -24,6 +24,7 @@ For each page, one at a time:
 Rules:
 - Use only local files the prompt references. No web access.
 - Write only inside `RUN_DIR/drafts/ROUTE/`. Edit no other file, and do not touch git.
+- Put any helper scripts or scratch files in `/tmp/flora-draft-PAGE/` (PAGE = your first page ID), never in a shared scratchpad: other agents run at the same time and use the same file names.
 - Never read any other folder under `drafts/`: other agents draft the same pages independently.
 
 Final message: one line per item: page, study, `edit_strength`, `proposed_action`, the no-change basis if any, and
