@@ -17,7 +17,7 @@ import json
 import subprocess
 import sys
 
-from common import PACKETS, ROOT, RUN, dump_json, load_json
+from common import ROOT, RUN, dump_json, load_json, load_packets
 from evidence import slug
 from make_prompt import page_prompt
 from validate import check
@@ -57,7 +57,7 @@ def cached(packet):
 def prepare(n, cached_only=False):
     sel = pages(n)
     by_page = {}
-    for p in json.loads(PACKETS.read_text()):
+    for p in load_packets():
         if p['language'] == 'en':
             by_page.setdefault(str(p['pageid']), []).append(p)
     if cached_only:  # e.g. while the OpenAlex daily budget is spent

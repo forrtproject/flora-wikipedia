@@ -109,6 +109,11 @@ def about_md(data):
          'suggestion relies on against the papers, and the card lists these checks with the passages quoted. An '
          'automatic check confirms that each quote appears word for word in the source; it cannot confirm that the '
          'AI read it correctly. Papers we could not obtain are listed in `papers-not-obtained.csv` in the downloads.', '',
+         'Boyce, Mathur and Frank (2023, doi:10.1098/rsos.231240) pooled 176 replications run by students in a '
+         "Stanford methods class. Their per-study results are only in the authors' coded dataset (osf.io/xwn9m), "
+         'and the AI read the rows for each study from there. We count one of these student replications only if '
+         'its sample gave at least 80% power to detect the original effect, in the same design; otherwise the study '
+         'is assessed without it.', '',
          'For each replication we also looked for review articles: first works that cite both the original and the '
          'replication, then reviews and meta-analyses of the original (works OpenAlex labels as reviews, or whose title says '
          "they are a review or meta-analysis; OpenAlex's label alone misses many). We searched their text for the "

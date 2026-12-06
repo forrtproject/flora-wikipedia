@@ -38,6 +38,27 @@ def load_json(path, default=None):
     return json.loads(path.read_text()) if path.exists() else default
 
 
+BOYCE = '10.1098/rsos.231240'  # Boyce, Mathur & Frank 2023: 176 pooled student replications
+BOYCE_POWER = RUN / 'cache' / 'boyce_osf' / 'power.json'  # written by boyce_power.py
+
+
+def load_packets():
+    """The claim-review packets, with Boyce et al. 2023 kept only as a replication of originals for which a
+    pooled student replication had at least 80% power to detect the original effect (boyce_power.py).
+    A packet left without replications is dropped. Without power.json (e.g. older runs) nothing is filtered."""
+    packets = json.loads(PACKETS.read_text())
+    power = load_json(BOYCE_POWER)
+    if power is None:
+        return packets
+    out = []
+    for p in packets:
+        if not any(r['credible'] for r in power.get(p['original_doi'].lower(), [])):
+            p = dict(p, pairs=[q for q in p['pairs'] if q['doi_r_norm'].lower() != BOYCE])
+        if p['pairs']:
+            out.append(p)
+    return out
+
+
 def dump_json(path, obj):
     path = pathlib.Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)

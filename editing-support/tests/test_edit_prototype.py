@@ -43,6 +43,15 @@ class Render(unittest.TestCase):
         from add_supplement import clean
         self.assertEqual(clean('‭Hoffman‬ ‭et al. ☒'), 'Hoffman et al. ☒')
 
+    def test_boyce_power_scales_original_z_by_sample_ratio(self):
+        from boyce_power import power
+        p, z, _ = power({'target_d_calc': '0.5', 'target_d_calc_se': '0.25', 'target_N': '40', 'replication_N': '160'})
+        self.assertAlmostEqual(z, 2.0)
+        self.assertAlmostEqual(p, 0.979, places=3)  # expected replication z = 2 * sqrt(160 / 40) = 4
+        p, _, _ = power({'target_raw_stat': 'bse:b=.03(.004)', 'target_N': '94', 'replication_N': '24'})
+        self.assertGreater(p, 0.8)
+        self.assertIsNone(power({'target_raw_stat': 'NA', 'target_N': '308', 'replication_N': '68'})[0])
+
     def test_stray_less_than_keeps_following_text(self):
         # A "<" in a formula or in prose once swallowed everything up to the next ">", sections away.
         wt = ('Output <math>H_1</math> if <math>p < \\alpha</math>.\n\n== History ==\nKept text.'

@@ -16,7 +16,7 @@ import re
 import subprocess
 import urllib.parse
 
-from common import AUDIT, RUN, PACKETS, SEARCH, dump_json, http_get, load_json, wikitext, wikitext_meta
+from common import AUDIT, BOYCE, RUN, PACKETS, SEARCH, dump_json, http_get, load_json, load_packets, wikitext, wikitext_meta
 import wikitext_render as wr
 
 CACHE = RUN / 'cache'
@@ -130,6 +130,14 @@ def with_skill_fulltext(rec):
     else:
         rec['fulltext_source'] = 'PDF via download-paper skill (fetchpdf open-access chain); may be a preprint or author manuscript'
         rec['evidence_level'] = 'full_text'
+    return rec
+
+
+def with_boyce_rows(rec, original_doi):
+    """Boyce et al. 2023 report per-study results only in their coded dataset: attach this original's rows."""
+    p = CACHE / 'boyce_osf' / 'rows' / f'{slug(original_doi)}.txt'
+    if rec['doi'].lower() == BOYCE and p.exists():
+        rec = dict(rec, dataset_rows_path=str(p.relative_to(RUN)))
     return rec
 
 
@@ -357,7 +365,7 @@ def build_packet(sel, packet, live):
     mentions = [par.strip() for par in article_plain.split('\n\n')
                 if MENTION.search(par) and len(par) > 80][:25]
     orig = fetch_source(packet['original_doi'])
-    rsrc = [fetch_source(q['doi_r_norm']) for q in reps]
+    rsrc = [with_boyce_rows(fetch_source(q['doi_r_norm']), packet['original_doi']) for q in reps]
     return dict(
         card_id=packet['packet_id'], stratum=sel['stratum'], screening_flags=dict(
             page_kind_heuristic=sel['page_kind'], context_kind=sel['context_kind'],
@@ -416,7 +424,8 @@ def render_md(pk):
                f"Evidence level available to you: {s['evidence_level'].upper()}"
                + (f" — full text file: {s['fulltext_path']} ({s['fulltext_source']})" if s.get('fulltext_path') else '')
                + (f"; a longer PDF text with figure and table labels: {s['fulltext_extra_path']}" if s.get('fulltext_extra_path') else '')
-               + (f"; the supplementary information (per-study results, methods): {s['supplement_path']}" if s.get('supplement_path') else ''),
+               + (f"; the supplementary information (per-study results, methods): {s['supplement_path']}" if s.get('supplement_path') else '')
+               + (f"; the authors' coded dataset rows for this original study (its per-study result): {s['dataset_rows_path']}" if s.get('dataset_rows_path') else ''),
                f"Retrieved: {s['retrieved_at']}"]
         if s.get('abstract'):
             out += [f"### Abstract ({s['abstract_source']})", s['abstract']]
@@ -466,7 +475,7 @@ def page_packets(sel, packets):
     feats = {r['packet_id']: r for r in csv.DictReader((RUN / 'packet_features.csv').open())}
     out = []
     for s in sel:
-        items = sorted(by_page[s['pageid']], key=lambda p: (p['packet_id'] != s['packet_id'], p['original_title'].lower()))
+        items = sorted(by_page.get(s['pageid'], []), key=lambda p: (p['packet_id'] != s['packet_id'], p['original_title'].lower()))
         for p in items:
             f = feats[p['packet_id']]
             row = dict(s if p['packet_id'] == s['packet_id'] else
@@ -485,7 +494,7 @@ def main():
     ap.add_argument('--only', nargs='*', help='card IDs to (re)build')
     a = ap.parse_args()
     sel = load_json(RUN / 'selection.json')['pages']
-    packets = {p['packet_id']: p for p in json.loads(PACKETS.read_text())}
+    packets = {p['packet_id']: p for p in load_packets()}
     live = live_revisions([s['pageid'] for s in sel], a.refresh_live)
     for s, packet in page_packets(sel, packets):
         if a.only and packet['packet_id'] not in a.only:

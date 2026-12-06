@@ -19,7 +19,7 @@ import shutil
 import subprocess
 import zipfile
 
-from common import PACKETS, ROOT, RUN, dump_json, load_json
+from common import ROOT, RUN, dump_json, load_json, load_packets
 from review_snippets import snippets as review_snippets
 from validate import check
 from write_about import about_md
@@ -183,7 +183,7 @@ def build_items(assignment=None):
     from evidence import page_packets
     sel = load_json(RUN / 'selection.json')['pages']
     assignment = assignment if assignment is not None else load_json(RUN / 'route_assignment.json', {})
-    packets = {p['packet_id']: p for p in json.loads(PACKETS.read_text())}
+    packets = {p['packet_id']: p for p in load_packets()}
     review_dir = RUN / assignment.get('review_dir', 'review')
     items, missing = [], []
     for s, p in page_packets(sel, packets):
