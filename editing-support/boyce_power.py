@@ -16,7 +16,10 @@ Writes RUN/cache/boyce_osf/power.json (read by common.load_packets, which drops 
 of originals without a credible row) and, per original with credible rows, rows/<doi slug>.txt, which
 evidence.py lists in the packet as the replication's dataset rows. Rebuild the affected packets afterwards.
 
-Usage: boyce_power.py
+The students' own replication reports, where FLoRA's url_r or the authors' repository links one, are fetched
+with --fetch-reports into reports/<row key>.txt and listed with the rows.
+
+Usage: boyce_power.py [--fetch-reports]
 """
 import csv
 import json
@@ -64,6 +67,52 @@ ROWS = {
     '10.1177/0956797618806296': ['mirault2018'],
     '10.1177/0956797618818484': ['pilditch2019'],
 }
+
+
+# Report of the student replication behind each credible row (FLoRA url_r, or the copy in the authors' reports/
+# folder). Matched to the row by replication sample size and academic year. None found for monin2008, birch2007_1
+# (FLoRA's two links are birch2007_2 and a later rescue study), vohs2006, wilson2014, livingston2012,
+# haimovitz2016_2 and brown-iannuzzi2017_2.
+STATIC = 'https://rstudio-pubs-static.s3.amazonaws.com/'
+REPORTS = {
+    'albarracín2008': 'https://osf.io/download/s4j7e/',  # osf.io/yt5q8, "Albarracin et al. 2008 replication report.pdf"
+    'nook2017': STATIC + '674065_fa85eb7310c94394a365b2fd7a4f9225.html',  # rpubs.com/HannahEveMarshall/674065
+    'correll2007': STATIC + '261365_0d71cb55cd9245539ae7984931edbc4f.html',  # rpubs.com/dmetaxak/correll2007
+    'nekmat2019': STATIC + '333287_a1f6ccb88f36405e802c143a248a2206.html',
+    'maddux2008': STATIC + '982512_a7900cd418c942cc8cb8a294582d31b6.html',  # authors' reports/maddux2008.html
+    'brady2011': 'https://raw.githubusercontent.com/vboyce/251-254-MA/HEAD/reports/brady2011.pdf',
+    'sheppes2011': STATIC + '843290_1802edc4e2094503b91d911f83d88003.html',  # authors' reports/sheppes2011.html
+    'storm2015': STATIC + '163320_23363f25475b47ff8ed5182d7307d0ee.html',  # rpubs.com/mkmartykeil/replicationfinal
+    'brown-iannuzzi2017_1': STATIC + '262502_057e5bcfffc44dc1a242ac06fd15f5b3.html',  # rpubs.com/catherinecthomas/final_replication
+    'jordan2017_2': STATIC + '442792_7b0a768f712e4e7b8284e0b97c3554e0.html',  # authors' reports/jordan2017_2.html
+    'mirault2018': STATIC + '677256_b80353810ad848b89df6ddacf95c2a0b.html',  # authors' reports/mirault2018.html
+}
+
+
+def fetch_reports():
+    import subprocess
+    import tempfile
+    import urllib.request
+    import bs4
+    (DIR / 'reports').mkdir(exist_ok=True)
+    for key, url in REPORTS.items():
+        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+        data = urllib.request.urlopen(req, timeout=60).read()
+        if data[:4] == b'%PDF':
+            with tempfile.NamedTemporaryFile(suffix='.pdf') as f:
+                f.write(data)
+                f.flush()
+                text = subprocess.run(['pdftotext', '-layout', f.name, '-'], capture_output=True, text=True, check=True).stdout
+        else:
+            soup = bs4.BeautifulSoup(data.decode('utf-8', 'replace'), 'html.parser')
+            for x in soup(['script', 'style', 'img', 'svg', 'noscript']):
+                x.decompose()
+            text = re.sub(r'\n\s*\n+', '\n\n', soup.get_text('\n'))
+        if len(text) < 3000:
+            raise SystemExit(f'{key}: only {len(text)} characters from {url}')
+        (DIR / 'reports' / f'{key}.txt').write_text(
+            f'[Student replication report behind row {key} of Boyce, Mathur & Frank (2023), from {url}]\n\n' + text)
+        print(key, len(text))
 
 
 def num(x):
@@ -115,7 +164,8 @@ FIELDS = [('target_cite', 'Original article'), ('study', 'Original study replica
           ('adjudicated_code', 'Replication code: adjudicated'),
           ('subjective_replication_score', 'Subjective replication score (final)'),
           ('p_orig', 'p_orig'), ('pred_int', 'Replication within prediction interval'),
-          ('power', 'Power to detect the original effect (prototype)')]
+          ('power', 'Power to detect the original effect (prototype)'),
+          ('report_path', "Student's replication report (full text)")]
 
 
 def fmt(v):
@@ -154,7 +204,8 @@ def main():
                 p_orig=num(r.get('p_orig')), pred_int=r.get('predInt'),
                 original_z=None if z is None else round(z, 2),
                 power=None if p is None else round(p, 3), power_basis=how,
-                credible=p is not None and p >= THRESHOLD))
+                credible=p is not None and p >= THRESHOLD,
+                report_path=str((DIR / 'reports' / f'{k}.txt').relative_to(RUN)) if (DIR / 'reports' / f'{k}.txt').exists() else None))
         out[doi] = rows
     (DIR / 'power.json').write_text(json.dumps(out, indent=1, ensure_ascii=False))
     commit = (DIR / 'COMMIT').read_text().strip()
@@ -173,4 +224,7 @@ def main():
 
 
 if __name__ == '__main__':
+    import sys
+    if '--fetch-reports' in sys.argv:
+        fetch_reports()
     main()

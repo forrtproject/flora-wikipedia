@@ -65,6 +65,8 @@ def source_texts(pk):
             text += '\n' + (RUN / s['supplement_path']).read_text(errors='replace')
         if s.get('dataset_rows_path'):
             text += '\n' + (RUN / s['dataset_rows_path']).read_text(errors='replace')
+        for p in s.get('dataset_reports', []):
+            text += '\n' + (RUN / p).read_text(errors='replace')
         out[s['doi'].lower()] = (norm(text), s['evidence_level'])
     for r in pk.get('secondary_checked', []):  # reviews the pipeline checked, with text where obtained
         text = (RUN / r['text_path']).read_text(errors='replace') if r.get('text_path') else ''

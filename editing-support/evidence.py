@@ -137,7 +137,9 @@ def with_boyce_rows(rec, original_doi):
     """Boyce et al. 2023 report per-study results only in their coded dataset: attach this original's rows."""
     p = CACHE / 'boyce_osf' / 'rows' / f'{slug(original_doi)}.txt'
     if rec['doi'].lower() == BOYCE and p.exists():
-        rec = dict(rec, dataset_rows_path=str(p.relative_to(RUN)))
+        rows = load_json(CACHE / 'boyce_osf' / 'power.json', {}).get(original_doi.lower(), [])
+        rec = dict(rec, dataset_rows_path=str(p.relative_to(RUN)),
+                   dataset_reports=[r['report_path'] for r in rows if r['credible'] and r.get('report_path')])
     return rec
 
 
@@ -425,7 +427,8 @@ def render_md(pk):
                + (f" — full text file: {s['fulltext_path']} ({s['fulltext_source']})" if s.get('fulltext_path') else '')
                + (f"; a longer PDF text with figure and table labels: {s['fulltext_extra_path']}" if s.get('fulltext_extra_path') else '')
                + (f"; the supplementary information (per-study results, methods): {s['supplement_path']}" if s.get('supplement_path') else '')
-               + (f"; the authors' coded dataset rows for this original study (its per-study result): {s['dataset_rows_path']}" if s.get('dataset_rows_path') else ''),
+               + (f"; the authors' coded dataset rows for this original study (its per-study result): {s['dataset_rows_path']}" if s.get('dataset_rows_path') else '')
+               + (f"; the student's full replication report (read it): {', '.join(s['dataset_reports'])}" if s.get('dataset_reports') else ''),
                f"Retrieved: {s['retrieved_at']}"]
         if s.get('abstract'):
             out += [f"### Abstract ({s['abstract_source']})", s['abstract']]
