@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Rebuild the review cards and publish them to https://forrt.org/flora-wikipedia/ (GitHub Pages, gh-pages).
-# gh-pages is replaced by one commit holding the staged site (Draft badge, "private" wording rewritten) plus
+# gh-pages is replaced by one commit holding the staged site (Alpha version badge, "private" wording rewritten) plus
 # card-layouts/index.html, which forwards old mock-up links (?layout=…#card) to the main cards.
 #   editing-support/deploy_forrt.sh          # from the repository root, on an up-to-date, pushed main
 set -euo pipefail

@@ -7,7 +7,7 @@ so the staged copy never silently keeps the private wording.
 
     python3 editing-support/stage_public.py ../flora-wikipedia-edit-prototype-20261006 STAGING_DIR [--wip]
 
---wip adds an inline Draft badge next to the page title (used for the FORRT GitHub Pages copy).
+--wip adds an inline Alpha version badge next to the page title (used for the FORRT GitHub Pages copy).
 """
 import argparse
 import pathlib
@@ -15,14 +15,14 @@ import re
 import shutil
 import sys
 
-HDR = ('private review draft', 'review draft')
+HDR = ('private alpha version', 'alpha version')
 REWRITES = {
     'index.html': [(' (private prototype).', '.'),
-                   ('(private prototype)', '(review draft)')],
+                   ('(private prototype)', '(alpha version)')],
     'guide.html': [HDR, ('These review cards are private research material', 'These review cards are shared for review,')],
     'about.html': [HDR, ('These cards are private research material,', 'These cards are shared for review,')],
 }
-WIP_BADGE = ' <span class="wip-pill" role="note">Draft</span>'
+WIP_BADGE = ' <span class="wip-pill" role="note">Alpha version</span>'
 
 
 def main(src, dst, wip=False):
