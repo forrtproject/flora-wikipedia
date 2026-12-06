@@ -1,164 +1,106 @@
-## What these cards are
+## Core rules
 
-Each card describes one English Wikipedia article and every study on it that is
-listed in FLoRA (the FORRT Library of Reproduction and Replication Attempts). We used AI to read
-the article passage and the sources we could retrieve, and to suggest what,
-if anything, a careful editor might change. The cards are private research
-material and nobody has checked them yet: whether to edit is your decision.
+These review cards are private research material prepared with AI and not yet
+checked by people. You decide whether to edit; this site never edits Wikipedia
+or posts messages.
 
-A FLoRA match is a screening signal. The absence of a replication DOI on a page
-does not show that the article ignores replication evidence, and a failed
-replication does not by itself make a claim wrong. Many cards therefore
-recommend no change, and we report those as useful outcomes.
-
-## The rule on generated text
+### The rule on generated text
 
 English Wikipedia prohibits using large language models to generate or rewrite
-article content, apart from copyediting your own writing and translation
-([WP:NOLLM](https://en.wikipedia.org/wiki/Wikipedia:Writing_articles_with_large_language_models),
-revision 1378473005, checked 6 October 2026). Persistent use outside those
-exceptions is treated as disruptive. Talk-page comments that are obviously
-generated can be collapsed
-([WP:AITALK](https://en.wikipedia.org/wiki/Wikipedia:Talk_page_guidelines#LLM-generated),
-revision 1378840295).
+article prose, apart from copyediting your own writing and translation
+([WP:NOLLM](https://en.wikipedia.org/wiki/Wikipedia:Writing_articles_with_large_language_models)).
+Obviously AI-generated talk-page comments can be collapsed
+([WP:AITALK](https://en.wikipedia.org/wiki/Wikipedia:Talk_page_guidelines#LLM-generated)),
+and making repetitive edits from a list can be treated as bot-like editing
+([WP:MEATBOT](https://en.wikipedia.org/wiki/Wikipedia:Bot_policy#Bot-like_editing)).
 
-The cards therefore give no ready-made wording. Each suggested edit says where a
-change could go, which sources it could cite and which points from those sources
-it could cover; the text is yours to write from the sources you have read. Do
-not use AI output in an article, an edit summary or a talk page.
+Cards therefore give **pointers and source quotes, never ready-made prose**.
+Write every article edit, edit summary and talk-page comment in your own words
+from sources you have read.
 
-Clicking "save" yourself does not turn a generated suggestion into your own
-work, and making many similar edits from a list can be treated as bot-like
-editing ([WP:MEATBOT](https://en.wikipedia.org/wiki/Wikipedia:Bot_policy#Bot-like_editing "Bot policy revision 1372438517, section Bot-like editing")).
-The prototype has no edit, submit or copy-to-Wikipedia function by design.
+### Extra care
 
-## Working through a card
+- **Living people ([WP:BLP](https://en.wikipedia.org/wiki/Wikipedia:Biographies_of_living_persons)).**
+  Replication outcomes concern findings, not people. Do not imply misconduct,
+  and do not add replication material to a biography unless it concerns that
+  person's work and has secondary coverage.
+- **Health and biomedical content ([WP:MEDRS](https://en.wikipedia.org/wiki/Wikipedia:Identifying_reliable_sources_(medicine))).**
+  Rely on recent systematic reviews, meta-analyses and major textbooks—not
+  single studies or single replications (including *Reproducibility Project:
+  Cancer Biology* papers).
+- **Conflicts of interest ([WP:COI](https://en.wikipedia.org/wiki/Wikipedia:Conflict_of_interest)).**
+  Skip cards where you authored a cited study or have a conflict; never cite
+  FLoRA itself as a source.
+- **Disagreements.** If an edit is reverted or challenged, discuss it on the
+  talk page; do not organise others to restore it.
 
-1. **Open the snapshot and the live article.** Use "Changes since this
-   snapshot" to see whether the passage has changed. If it has, re-read the
-   current text; the card describes the snapshot only.
-2. **Read the whole section and the talk page**, including archives, for earlier
-   discussion of the study or its replications. Existing consensus takes
-   precedence over our suggestions.
-3. **Identify the claim.** Which sentence does the citation support, and is it
-   presented as current empirical fact, as history ("X first proposed…"), as an
-   example, or only as a bibliography entry? Historical wording that is used to
-   support a present-day claim counts as current support.
-4. **Use "What we checked".** We collected the papers we could (open-access
-   copies, author and repository versions), and the AI checked the facts each
-   suggestion relies on against them. Each check shows its verdict and the
-   passage it quotes. The quote appears word for word in the source, which shows
-   that the passage exists, not that the AI understood it, so read the sources
-   yourself and check anything your edit will rely on. If a quote looks wrong or
-   out of context, say so in your notes. Each check also says what was read: the
-   AI relies on an abstract only for what it plainly states (what was tested, in
-   whom, the main result) and gives further detail only where it read the full
-   paper. If neither could be obtained, the card says so.
-5. **Weigh the evidence.** A single replication is a primary source: it can
-   support a short, attributed, descriptive sentence in an article about that
-   effect, but not a conclusion about "the evidence". Review articles we
-   found that discuss the replication are listed on the card. See "Reading a
-   replication" below. Do not ask other Wikipedia editors to check sources for you.
-6. **Decide on the smallest change that makes the claim accurate.** The options
-   are: no change; add context; narrow the wording; replace or upgrade the
-   source; remove an unsupported claim or citation (only where the source does
-   not support it, never merely because a replication failed); or open a
-   talk-page discussion. Deferring is a good choice when you lack source access
-   or subject expertise.
-   Each suggestion carries a strength. A **fix** means the article says
-   something its cited source contradicts or does not support. A **recommended
-   addition** means the article relies on the study and leaves out a replication
-   that tested the same claim and failed or clearly qualified it. An **optional
-   addition** means the article is accurate and adding information is your
-   choice. A **judgement call** means one of two things: two independent AI
-   assessments disagreed about whether a change is needed (the card shows both
-   views), or the AI suggests no change although a replication bears on a claim
-   the article relies on (the card shows the AI's reasons for you to weigh).
-   **No change needed** is kept only where no edit has a point: the paper is only
-   listed, a biography or list mentions it in passing, the article already reports
-   the replication, or the replication tests something the article does not rely on.
-7. **Write in your own words**, matching the article's variety of English, tone
-   and citation style. Attribute primary findings in text ("A 2016 preregistered
-   replication by … found …"), avoid weasel words, and keep due weight: a
-   tangential mention usually needs at most a narrower claim, not a new paragraph
-   on replication.
-8. **Record your decision** for each study on the card (edit, talk page, no
-   change, needs more checking, or skip; give a reason when you disagree with
-   the suggestion) and add notes on what you checked and changed. What you
-   enter is kept in your browser as a draft as you go, and cards with an
-   unsaved draft are marked "Draft" in the list. Then save in one of two ways:
-   **Save and mark done** when the work on the article is finished, or **Save
-   for a second pass** when someone else should check your work or finish it,
-   for example when you ran out of time partway through an edit; say in the
-   notes what is left. A second pass is also the right choice when you marked
-   a study "Needs more checking first". If no
-   study has a final decision (only "needs more checking" or "skip"), the
-   button reads "Save review" and the card stays open for others. Export your records from
-   "Your reviews" at the top right. The record notes which article version you
-   reviewed. "Clear form" empties the form if you decide not to review the
-   card ("Discard changes" goes back to your saved review). Where shared
-   storage is switched on, sign in under "Your reviews" with your reviewer ID
-   (initials and four digits, such as BS#1312) before saving: saved reviews are
-   then shared and "I'm reviewing this now" marks a card as under review.
-   Cards saved for a second pass appear under "Second pass" in the filters:
-   open one, read the earlier notes, check or finish the work on Wikipedia,
-   then record your own review and mark it done or save it for another second
-   pass. Done cards stay in the list; if you disagree with one, record your
-   own review and save it for a second pass. A card's status is the choice in its
-   latest save.
+## Reviewing a card
+
+1. **Check the live article.** Open **Live** and **Diff** (and the talk page
+   for prior consensus). Cards describe a saved snapshot; if the passage has
+   changed, re-read the live text first.
+2. **Read the suggestion and any open questions.** Start with the summary and
+   edit plan at the top of the study, plus any amber **Decide before acting**
+   callout—those flag close calls the AI could not settle.
+3. **Verify against the sources.** Use **Article & key evidence** to compare the
+   Wikipedia sentence with the papers, then open **Sources & fact checks** to
+   read the full citations, free-copy links and individual checks. Any flagged
+   check (`✗ Contradicted`, `✗ Not in the source`, `? Source not obtained`) is
+   shown first; read the actual paper before relying on a quote, especially when
+   only an abstract was available or an excerpt is marked clipped.
+4. **Choose the smallest accurate change.** Options range from no change,
+   narrowing an overstated claim, or adding a short attributed sentence on the
+   replication, to raising the issue on the talk page. Defer when you lack
+   source access or domain expertise.
+5. **Log your decision.** Make any edit on Wikipedia in another tab, then save
+   your decision at the bottom of the card:
+   - **Save & mark done** when the article needs no further work.
+   - **Request second pass** when someone else should check or finish it (say
+     what is left in **Notes**).
+   - Where shared storage is enabled, sign in under **Your reviews** with your
+     reviewer ID (e.g. `BS#1312`) so your reviews and “I'm reviewing this”
+     claims are shared; otherwise export CSV/JSON from **Your reviews** to keep
+     a copy.
+
+## Labels
+
+- **Adds a replication:** the suggested edit cites a replication the article
+  does not cite yet (the project's main focus).
+- **Edit suggested:** the article says something its source does not support
+  (*fix*), or omits a replication that directly tested and failed or qualified a
+  claim the article relies on (*recommended addition*).
+- **Judgement call:** the AI suggested no change even though a replication bears
+  on a claim the article relies on; weigh the evidence yourself.
+- **Optional:** the article is accurate; adding the replication is optional
+  enrichment.
+- **Likely no change / Already covered:** the paper is only listed or mentioned
+  in passing, the replication tests something the article does not rely on, or
+  the article already reports it accurately.
 
 ## Reading a replication
 
-A replication repeats an earlier study to see whether its result holds. What it
-tells you depends on how it was done.
+- **Match the claim.** Direct replications repeat the original method closely;
+  conceptual ones test the idea another way. A replication may also test only
+  one experiment in a multi-study paper.
+- **One study rarely settles an effect.** Give more weight to larger samples,
+  preregistered designs and multi-lab projects (such as Many Labs or Registered
+  Replication Reports) than to a single small study.
+- **Attribute, don't editorialise.** Avoid "debunked" or "confirmed". Say what
+  was done and found ("A 2012 replication with 120 participants did not find the
+  effect").
+- **Reviews outweigh single studies.** Broad statements about "the evidence"
+  need a review or meta-analysis; **Sources & fact checks** lists reviews we
+  searched for the replication.
+- **Keep due weight.** On broad articles or passing mentions, narrowing an
+  overstated sentence is usually better than adding a paragraph on replication.
+- **FLoRA outcome labels are screening only.** They are never citable and are
+  not a verdict.
 
-- **Did it test the same claim?** A direct replication repeats the original
-  method as closely as it can; a conceptual one tests the same idea another way,
-  and a failure says less about the original study. A replication may also cover
-  only one experiment in a paper. Check that it tested the claim the article
-  makes; the card's "How this suggestion was made" section gives the AI's view.
-- **One study settles little either way.** A failed replication does not show
-  that the original finding was false, and a successful one does not prove it
-  true. Larger samples, preregistered designs and multi-lab projects (such as
-  Many Labs or Registered Replication Reports) carry more weight than a single
-  small study.
-- **Mixed results are common.** Avoid "debunked" or "confirmed". Say what was done
-  and found, and who did it: "A 2012 replication with 120 participants did not
-  find the effect."
-- **Reviews outweigh single studies.** Statements about "the evidence" or whether
-  an effect is real need a review or meta-analysis.
-- **Keep due weight.** In a broad article, or where the study is mentioned in
-  passing, a more precise claim often works better than a new paragraph on
-  replication.
-- **FLoRA's outcome labels are screening labels.** They are not citable and are
-  not a verdict on the study.
+## What automatic checks verify
 
-## Extra care
-
-- **Living people ([WP:BLP](https://en.wikipedia.org/wiki/Wikipedia:Biographies_of_living_persons)).** Replication outcomes concern findings, not people.
-  Do not imply misconduct or incompetence unless high-quality sources say so
-  directly, and do not add replication material to a biography unless it is
-  about that person's work and has secondary coverage.
-- **Health and biomedical content ([WP:MEDRS](https://en.wikipedia.org/wiki/Wikipedia:Identifying_reliable_sources_(medicine))).** Use recent systematic reviews,
-  meta-analyses and major textbooks. Primary studies and single replications,
-  including Reproducibility Project: Cancer Biology papers, are generally not
-  adequate sources for biomedical claims.
-- **Conflicts of interest.** If you are an author of a study on the card, or the
-  edit would promote FORRT/FLoRA or your own papers, do not review that card;
-  disclose the connection and use an edit request on the talk page rather than
-  editing directly. Disclose paid or funded editing as the Wikimedia Terms of Use
-  require
-  ([WP:COI](https://en.wikipedia.org/wiki/Wikipedia:Conflict_of_interest)).
-  Do not cite FLoRA itself as a source.
-- **Disagreement.** If an edit is reverted or challenged, discuss it on the talk
-  page; do not organise others to restore it.
-
-## Limits of the checks
-
-Automatic checks confirm that the passages a card quotes from the article and
-the sources appear in the saved texts, that every source it cites was among
-those we collected or is already cited in the article, and that each label for
-what was read (full text, abstract, or title and details) is right. They do not
-show that the AI understood the sources, that every relevant review was found,
-or that the suggestion is what an experienced editor would do. Those checks are
-yours.
+Automatic checks confirm that quoted passages appear verbatim in the saved
+article or paper, that cited DOIs come from retrieved sources or the article,
+and that reading-depth labels (`Full text read`, `Abstract only`, `Title and
+details only`) match what was cached. They do **not** verify that the AI
+understood a paper, found every relevant review, or chose the best editorial
+action—those checks are yours.

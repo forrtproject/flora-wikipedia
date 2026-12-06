@@ -1,20 +1,18 @@
 #!/usr/bin/env python3
-"""Assemble the private review site and download bundles from cached products.
+"""Assemble the private review site from cached products.
 
 Offline: reads selection, evidence packets, drafts, orchestrator reviews and the
-route assignment from runs/edit-prototype-en and writes a static site to a
-dedicated output directory outside the repository. Presentation (site/) is kept
-separate from data (data/suggestions.json).
+route assignment from the active run and writes a static site to a dedicated
+output directory outside the repository. Presentation (site/) is kept separate
+from data (data/suggestions.json).
 """
 import argparse
-import csv
 import datetime
 import hashlib
 import html
-import re
-import io
 import json
 import pathlib
+import re
 import shutil
 import subprocess
 import zipfile
@@ -422,44 +420,6 @@ def counts(cards, pages=None):
         blp=sum(c['suggestion']['flags']['blp'] for c in cards), medrs=sum(c['suggestion']['flags']['medrs'] for c in cards))
 
 
-def flat_csv(cards):
-    buf = io.StringIO()
-    cols = ['card_id', 'page_title', 'frozen_revid', 'stratum', 'article_scope', 'citation_function', 'proposed_action',
-            'queue_recommendation', 'draft_status', 'no_change_tier', 'confidence', 'blp', 'medrs', 'best_evidence', 'route', 'model',
-            'orchestrator_verdict', 'validation_errors', 'original_doi', 'replication_dois', 'rationale']
-    w = csv.DictWriter(buf, fieldnames=cols)
-    w.writeheader()
-    for c in cards:
-        s = c['suggestion']
-        w.writerow(dict(card_id=c['card_id'], page_title=c['page']['title'], frozen_revid=c['page']['frozen_revid'],
-                        stratum=c['stratum'], article_scope=s['article_scope'], citation_function=s['citation_function'],
-                        proposed_action=s['proposed_action'], queue_recommendation=s['queue_recommendation'],
-                        no_change_tier=c.get('no_change_tier', ''), draft_status=s['draft']['status'], confidence=s.get('confidence', ''), blp=s['flags']['blp'],
-                        medrs=s['flags']['medrs'], best_evidence=c['best_evidence'], route=c['provenance']['route'],
-                        model=c['provenance']['model'], orchestrator_verdict=c['provenance']['orchestrator']['verdict'],
-                        validation_errors=len(c['validation']['errors']), original_doi=c['original']['doi'],
-                        replication_dois=' '.join(r['doi'] for r in c['replications']), rationale=s['rationale']))
-    return buf.getvalue()
-
-
-def papers_not_obtained(cards):
-    """Sources on the cards that we could not read in full, with where the search looked."""
-    notes = {}
-    for f in sorted((RUN / 'hunt').glob('results_*.jsonl')):
-        for line in f.open():
-            r = json.loads(line)
-            notes[r['doi'].lower()] = r.get('notes', '')
-    rows = {}
-    for c in cards:
-        for role, s in [('original', c['original'])] + [('replication', r) for r in c['replications']]:
-            if s['evidence_level'] != 'full_text':
-                row = rows.setdefault(s['doi'], dict(doi=s['doi'], citation=s['citation'], level_read=s['evidence_level'],
-                                                     pages='', roles='', search_notes=notes.get(s['doi'].lower(), '')))
-                row['pages'] = '; '.join(sorted(set(filter(None, row['pages'].split('; ') + [c['page']['title']]))))
-                row['roles'] = '; '.join(sorted(set(filter(None, row['roles'].split('; ') + [role]))))
-    return sorted(rows.values(), key=lambda r: r['pages'])
-
-
 def zip_dir(target, sources):
     with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED) as z:
         for base, pattern in sources:
@@ -804,60 +764,20 @@ def main():
     built = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')
     data = dict(build_id=hashlib.sha256(json.dumps(cards, sort_keys=True).encode()).hexdigest()[:12], built_at=built,
                 status='Private research material, not for publication. Prepared with AI; nobody has checked it yet.',
-                counts=counts(cards, pages), missing_drafts=missing, sources=sources, pages=pages)
+                has_compare=bool(compare), counts=counts(cards, pages), missing_drafts=missing, sources=sources, pages=pages)
     (out / 'data').mkdir(parents=True, exist_ok=True)
-    (out / 'downloads').mkdir(exist_ok=True)
-    for f in ['index.html', 'store.js', 'app.js', 'layouts.js', 'style.css']:
+    shutil.rmtree(out / 'downloads', ignore_errors=True)
+    (out / 'layouts.js').unlink(missing_ok=True)
+    for f in ['index.html', 'store.js', 'app.js', 'style.css']:
         shutil.copy2(HERE / 'site' / f, out / f)
     (out / 'config.js').write_text(store_config())
     dump_json(out / 'data' / 'suggestions.json', data)
     if compare:
         dump_json(out / 'data' / 'suggestions-compare.json', compare)
     (RUN / 'about.md').write_text(about_md(dict(data, cards=cards)))
-    pandoc(HERE / 'docs' / 'contributor-workflow.md', out / 'guide.html', 'Contributor workflow')
+    pandoc(HERE / 'docs' / 'contributor-workflow.md', out / 'guide.html', 'Contributor guide')
     pandoc(RUN / 'about.md', out / 'about.html', 'Method & coverage')
-    dl = out / 'downloads'
-    shutil.copy2(out / 'data' / 'suggestions.json', dl / 'suggestions.json')
-    (dl / 'suggestions.csv').write_text(flat_csv(cards))
-    missing_rows = papers_not_obtained(cards)
-    with (dl / 'papers-not-obtained.csv').open('w', newline='') as f:
-        w = csv.DictWriter(f, fieldnames=list(missing_rows[0]) if missing_rows else ['doi'])
-        w.writeheader()
-        w.writerows(missing_rows)
-    if (RUN / 'ft-skill' / 'summary.json').exists():
-        shutil.copy2(RUN / 'ft-skill' / 'summary.json', dl / 'fulltext-experiment.json')
-    for name in ['selection.json', 'packet_features.csv', 'route_assignment.json', 'route_comparison.json',
-                 'cost-ledger.json', 'validation-report.json', 'manual-inspection.json']:
-        if (RUN / name).exists():
-            shutil.copy2(RUN / name, dl / name)
-    shutil.copy2(RUN / 'about.md', dl / 'about.md')
-    shutil.copy2(HERE / 'docs' / 'contributor-workflow.md', dl / 'contributor-workflow.md')
     zip_dir(archive / 'drafts-all-routes.zip', [(RUN / 'drafts', '*/*'), (RUN / 'review', '*.json')])
-    zip_dir(dl / 'evidence-packets.zip', [(RUN / 'evidence', '*/packet.*')])
-    zip_dir(dl / 'source-cache.zip', [(RUN / 'cache', 'sources/*.json'),
-                                      (RUN / 'cache', 'secondary/*.json'), (RUN / 'cache', 'live_revisions.json'),
-                                      (RUN / 'cache', 'requests.jsonl'), (RUN / 'cache', 'policy/*.json')])
-    (dl / 'README.txt').write_text(
-        'Private research material. Not for publication.\n\n'
-        'The cards were prepared with AI and nobody has checked them yet. Read the articles and sources before '
-        'acting, and write any edit in your own words. The earlier AI-written draft wording is not included.\n\n'
-        'suggestions.json holds the cards; suggestions.csv has one row per study. about.md describes the method and '
-        'coverage, and contributor-workflow.md explains how to review a card and record a decision. '
-        'papers-not-obtained.csv lists the papers we could not get in full, with notes on where we looked. '
-        'evidence-packets.zip holds the evidence the AI was given for each study. source-cache.zip holds publication '
-        'details, abstracts, possible review articles, revision checks, the request log and the saved Wikipedia '
-        'policies; a possible review article is a lead, not a checked source. The other files record the selection, '
-        'the AI comparisons, the checks and the costs.\n\n'
-        'Cached full texts stay in runs/edit-prototype-en/cache/fulltext and are not included here, because some '
-        'free-to-read copies have no reuse licence.\n')
-    items = sorted(p.name for p in dl.iterdir() if p.name != 'index.html')
-    (dl / 'index.html').write_text('<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex">'
-                                   '<link rel="stylesheet" href="../style.css"><div class="prose"><h1>Downloads</h1>'
-                                   '<p>Private research material. Not for publication. The cards were prepared with AI and nobody has '
-                                   'checked them yet: read the sources and write any edit in your own words. '
-                                   '<a href="README.txt">README.txt</a> says what each file holds.</p><ul>'
-                                   + ''.join(f'<li><a href="{n}">{n}</a> ({(dl / n).stat().st_size // 1024} KB)</li>' for n in items)
-                                   + '</ul><p><a href="../index.html">Back to the prototype</a></p></div>')
     print(json.dumps(dict(output=str(out), **data['counts'], missing=len(missing)), indent=1))
 
 

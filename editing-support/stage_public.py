@@ -7,7 +7,7 @@ so the staged copy never silently keeps the private wording.
 
     python3 editing-support/stage_public.py ../flora-wikipedia-edit-prototype-20261006 STAGING_DIR [--wip]
 
---wip adds a work-in-progress banner across the top of every page (used for the FORRT GitHub Pages copy).
+--wip adds an inline Draft badge next to the page title (used for the FORRT GitHub Pages copy).
 """
 import argparse
 import pathlib
@@ -15,25 +15,14 @@ import re
 import shutil
 import sys
 
-HDR = ('prototype · private review material', 'prototype · review material')
+HDR = ('private review draft', 'review draft')
 REWRITES = {
-    'index.html': [('(private prototype)', '(prototype for review)'),
-                   ('A private prototype, prepared', 'A prototype shared for review, prepared')],
-    'guide.html': [HDR, ('The cards are private research material', 'The cards are research material shared for review,')],
-    'about.html': [HDR, ('This is private research material, not for publication.',
-                         'This is research material shared for review, not for publication.')],
-    'downloads/about.md': [('This is private research material, not for publication.',
-                            'This is research material shared for review, not for publication.')],
-    'downloads/contributor-workflow.md': [('The cards are private research\nmaterial',
-                                           'The cards are research material\nshared for review,')],
-    'downloads/README.txt': [('Private research material. Not for publication.',
-                              'Research material shared for review; not a finished publication.')],
-    'downloads/index.html': [('Private research material. Not for publication.',
-                              'Research material shared for review; not a finished publication.')],
+    'index.html': [(' (private prototype).', '.'),
+                   ('(private prototype)', '(review draft)')],
+    'guide.html': [HDR, ('These review cards are private research material', 'These review cards are shared for review,')],
+    'about.html': [HDR, ('These cards are private research material,', 'These cards are shared for review,')],
 }
-WIP = ('<div class="wip-banner" role="note"><strong>Work in progress.</strong> A prototype shared for feedback: '
-       'the cards were prepared with AI help and have not yet been checked by people. Read the sources before acting '
-       'on anything here.</div>')
+WIP_BADGE = ' <span class="wip-pill" role="note">Draft</span>'
 
 
 def main(src, dst, wip=False):
@@ -55,13 +44,11 @@ def main(src, dst, wip=False):
                     sys.exit(f'{name}: expected text not found: {old!r}')
         p.write_text(s)
     if wip:
-        for p in [dst / 'index.html', dst / 'guide.html', dst / 'about.html', dst / 'downloads' / 'index.html']:
+        for p in [dst / 'index.html', dst / 'guide.html', dst / 'about.html']:
             s = p.read_text()
-            if '<body>' in s:
-                s = s.replace('<body>', '<body class="has-wip">\n' + WIP, 1)
-            else:  # the downloads page has no <body> tag
-                s = s.replace('<div class="prose">', WIP + '<div class="prose">', 1)
-            p.write_text(s)
+            if '<!--WIP_BADGE-->' not in s:
+                sys.exit(f'{p.name}: expected <!--WIP_BADGE--> marker not found')
+            p.write_text(s.replace('<!--WIP_BADGE-->', WIP_BADGE, 1))
         (dst / '.nojekyll').write_text('')
     leftovers = [str(p.relative_to(dst)) for p in dst.rglob('*') if p.suffix in ('.html', '.md', '.txt')
                  and 'private' in p.read_text().lower()]

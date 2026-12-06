@@ -13,13 +13,11 @@
 <body>
 <header class="top">
   <div class="brand">
-    <h1>Replication evidence on Wikipedia: review cards</h1>
-    <p class="sub">English Wikipedia articles that cite studies others have tried to replicate, mostly in psychology and
-      the behavioural sciences. Each card asks whether the article should mention the replication, and how.
-      A private prototype, prepared with AI help and not yet checked by people; nothing is posted to Wikipedia.</p>
+    <h1>Replication evidence on Wikipedia<!--WIP_BADGE--></h1>
+    <p class="sub">AI-assisted review cards from FLoRA (private prototype). Read the sources and write any Wikipedia edit in your own words. <button class="linklike" type="button" data-open-help="the-rule-on-generated-text">Why?</button></p>
   </div>
-  <nav aria-label="Help and background">
-    <details class="menu mine-menu" id="mine-menu"><summary>Your reviews <span class="mine-n" id="mine-n"></span></summary>
+  <nav aria-label="Tools and reference">
+    <details class="menu mine-menu" id="mine-menu"><summary>Your reviews<span class="mine-n" id="mine-n"></span></summary>
       <div class="mine-panel" aria-label="Your reviews">
         <p class="small" id="ledger-count"></p>
         <p class="small warntext" id="export-reminder" hidden></p>
@@ -31,149 +29,49 @@
           <label class="btn">Import<input id="import-json" type="file" accept="application/json" hidden></label>
         </div>
       </div></details>
-    <button id="open-help" type="button" aria-expanded="false" aria-controls="help-panel">Help</button>
-    <details class="menu" id="about-menu"><summary>About this prototype</summary>
-      <ul>
-        <li><a href="about.html" target="_blank" rel="noopener">Method &amp; coverage <span aria-hidden="true">↗</span><span class="visually-hidden">(opens in a new tab)</span></a></li>
-        <li><a href="downloads/" target="_blank" rel="noopener">Downloads <span aria-hidden="true">↗</span><span class="visually-hidden">(opens in a new tab)</span></a></li>
-      </ul></details>
+    <button id="open-walkthrough" type="button">Walkthrough</button>
+    <button id="open-help" type="button" aria-expanded="false" aria-controls="help-panel">Guide</button>
+    <a href="about.html" target="_blank" rel="noopener">Method <span aria-hidden="true">↗</span><span class="visually-hidden">(opens in a new tab)</span></a>
   </nav>
 </header>
 
-<div class="notice" role="note">
-  Write any edit in your own words from sources you have read. English Wikipedia does not allow AI-written article text.
-  <button class="linklike" type="button" data-open-help="guide" data-anchor="the-rule-on-generated-text">Why?</button>
-</div>
-
-<div id="welcome" class="modal" role="dialog" aria-modal="true" aria-labelledby="welcome-title" hidden>
+<dialog id="walkthrough" class="modal-dialog" aria-labelledby="walkthrough-title">
   <div class="modal-box">
     <p class="steps small" id="step-count" aria-live="polite"></p>
     <section class="step">
-      <h2 id="welcome-title">Before you start</h2>
-      <p>Each card looks at one English Wikipedia article and the studies it cites that others have tried to replicate.
-        Most are findings from psychology and the behavioural sciences, such as priming, default effects or stereotype
-        threat; a few come from economics or biology. The studies and their replications come from FLoRA, the FORRT
-        Library of Reproduction and Replication Attempts. We used AI to read the article and the papers we could get, and to suggest
-        what, if anything, could change.</p>
-      <p><strong>How to use it:</strong> read the card, read the sources, make any edit on Wikipedia itself in another
-        tab, then come back and record what you did.</p>
+      <h2 id="walkthrough-title">What these cards are</h2>
+      <p>Each card pairs one English Wikipedia article with studies it cites that have replication attempts in FLoRA.</p>
       <ul class="welcome-list">
-        <li><strong>Write in your own words.</strong> English Wikipedia bans AI-written article text, and other editors
-          may collapse talk-page comments that are obviously AI-written.</li>
-        <li><strong>The suggestions are AI output, not yet checked by people.</strong> You decide what, if anything, to do.</li>
-        <li><strong>"No change needed" is a common, useful answer.</strong> A failed replication does not make a sentence
-          wrong: many articles cite a study for its history or already discuss the replication.</li>
+        <li><strong>AI-assisted, unverified.</strong> An AI read the article and available papers to flag gaps and suggest edits. Check the sources yourself and decide what, if anything, to change.</li>
+        <li><strong>Write in your own words.</strong> English Wikipedia bans AI-written article prose (<a href="https://en.wikipedia.org/wiki/Wikipedia:Writing_articles_with_large_language_models" target="_blank" rel="noopener">WP:NOLLM</a>), so cards give pointers and source quotes—never ready-made text.</li>
+        <li><strong>“No change” is a normal result.</strong> Many citations are historical, mentioned in passing, or already cover the replication.</li>
       </ul>
     </section>
     <section class="step" hidden>
-      <h2>Finding a card</h2>
-      <p>The buttons above the list choose which articles to show.</p>
-      <dl class="legend">
-        <dt><span class="badge repl">Adds a replication</span> (main aim)</dt><dd>Start here. The suggested edit cites a
-          replication that the article does not cite yet. This is what the project is for; the other corrections we
-          noticed along the way are useful but secondary.</dd>
-      </dl>
-      <h3 class="legend-h">Kind of suggestion</h3>
-      <p>Every card also carries one of four labels, saying what the AI suggested:</p>
-      <dl class="legend">
-        <dt><span class="badge edit">Edit suggested</span></dt><dd>The article says something its source does not
-          support, or leaves out a replication that tested a claim it makes.</dd>
-        <dt><span class="badge warn">Judgement call</span></dt><dd>Either two independent AI assessments disagreed about
-          whether a change is needed, or the AI suggests no change although a replication bears on a claim the article
-          relies on. The card shows both views, or the AI's reasons, for you to weigh. Some also carry
-          <span class="badge">Minor notes</span>.</dd>
-        <dt><span class="badge info">Optional addition</span></dt><dd>The article is accurate; adding more
-          information is up to you.</dd>
-        <dt><span class="badge none">No change needed</span></dt><dd>No edit has a point here: the paper is only listed,
-          mentioned in passing, already reported with its replication, or the replication tests something the article
-          does not rely on. Some of these also
-          carry <span class="badge">Minor notes</span>: small things such as a typo in a reference, or material that
-          belongs in another article.</dd>
-      </dl>
-      <p><strong>Worth a look</strong> shows the first two together, Edit suggested and Judgement call, whether or not
-        the edit would add a replication.</p>
-      <p>Other labels on the list: <span class="badge care">Living person</span> and <span class="badge care">Health</span>
-        (extra care, see later), <span class="badge warn">Edited since</span> (the article changed after our snapshot),
-        <span class="badge lib">Library access</span> (at least one paper has no known free copy; the “Reading the papers” filter hides these),
-        <span class="badge done">✓ reviewed</span> (you have saved a decision) and <span class="badge draft">Draft</span>
-        (you have started a review but not saved it).</p>
-    </section>
-    <section class="step" hidden>
-      <h2>Reading a card</h2>
-      <p>A card has one section per publication (a paper the article cites; one paper can report several studies).
-        The bar at the top of the card stays in view and jumps to the form for recording your review. Each section
-        has three parts:</p>
-      <dl class="legend">
-        <dt>Papers line and AI recommendation</dt><dd>The original study and its replications, named by author and year
-          (hover for the full reference), and what the AI suggests. An open padlock after a paper means you can read it
-          for free: <span class="oa-gold">gold</span> on the publisher's site, <span class="oa-bronze">bronze</span> on the
-          publisher's site for now (no open licence), <span class="oa-green">green</span> as a copy elsewhere (click it). No padlock: you may need library access.</dd>
-        <dt>A box with three tabs</dt><dd><strong>Comparison</strong>: the Wikipedia sentence beside the evidence from
-          the papers, with any questions to decide before acting. Citations are marked
-          <span class="cite focal">[this study]</span>, <span class="cite paired">[replication]</span> and
-          <span class="cite other">[other source]</span>.
-          <strong>Papers</strong>: each paper, what the AI read of it, where to read it for free (or that you may need
-          library access), and the passages quoted from it.
-          <strong>Details &amp; AI review</strong>: the points an edit could cover, then each AI statement beside the
-          passage it relied on, and the search of review articles. Papers were read in full unless marked
-          <span class="lvl abs">Abstract only</span> or <span class="lvl thin">Title and details only</span>; checks
-          marked <span class="badge bad">✗ Not in the source</span> need your attention.</dd>
-        <dt>AI interpretation</dt><dd>Below the box: the AI's reason, and for an edit <strong>What</strong>,
-          <strong>Where</strong> and <strong>Cite</strong>. We deliberately give no ready-made wording: the text is
-          yours to write. For “No change needed”, it says why.</dd>
-      </dl>
-      <p class="small">The bar at the very top switches to earlier layouts of the same card, kept for comparison.</p>
-    </section>
-    <section class="step" hidden>
-      <h2>Reading a replication</h2>
-      <p>A replication repeats an earlier study to see whether its result holds. What it tells you depends on how it was done.</p>
+      <h2>Picking and reading a card</h2>
       <ul class="welcome-list">
-        <li><strong>Did it test the same claim?</strong> A <em>direct</em> replication repeats the original method as
-          closely as it can; a <em>conceptual</em> one tests the same idea another way. A replication may also cover
-          only one experiment in a paper. Check that it tested the claim the article makes (the card's "How this
-          suggestion was made" section gives the AI's view).</li>
-        <li><strong>One study settles little either way.</strong> A failed replication does not show that the original
-          finding was false, and a successful one does not prove it true. Larger samples, preregistered designs and
-          multi-lab projects (such as Many Labs or Registered Replication Reports) carry more weight than a single
-          small study.</li>
-        <li><strong>Mixed results are common.</strong> Avoid words such as "debunked" or "confirmed". Say what was
-          done and found, and who did it: "A 2012 replication with 120 participants did not find the effect."</li>
-        <li><strong>Reviews outweigh single studies.</strong> One replication can support a short, attributed sentence
-          in an article about the effect. Statements about "the evidence" or whether an effect is real need a review
-          or meta-analysis; the card lists any reviews we found that discuss the replication.</li>
-        <li><strong>Keep due weight.</strong> In a broad article, or where the study is mentioned in passing, making the
-          claim more precise often works better than a new paragraph on replication.</li>
-        <li><strong>The database's labels ("failed", "mixed") are screening labels.</strong> They help us find cards;
-          they are not citable and are not a verdict.</li>
+        <li><strong><span class="badge repl">Adds a replication only</span></strong> (on by default) shows articles where an edit would cite a replication the article doesn’t mention yet. Turn it off to see all articles, or filter by <strong>Edit</strong>, <strong>Judgement call</strong>, <strong>Optional</strong>, or <strong>No change</strong>.</li>
+        <li><strong>Top of a card:</strong> the AI’s summary, edit plan (where to edit, what to cite, points to cover), and any amber <strong>Decide before acting</strong> callout for close calls or open editorial choices.</li>
+        <li><strong>Evidence tabs:</strong> <strong>Article &amp; key evidence</strong> puts the Wikipedia sentence beside paper quotes; <strong>Sources &amp; fact checks</strong> lists full citations, free-copy links (<span class="oa-gold">publisher</span> / <span class="oa-green">free copy</span>), and individual fact checks with flagged issues shown first.</li>
       </ul>
     </section>
     <section class="step" hidden>
-      <h2>Checking, deciding and recording</h2>
+      <h2>Weighing replications and logging</h2>
       <ul class="welcome-list">
-        <li><strong>Read the sources yourself.</strong> Each quoted passage appears word for word in the paper, but the AI may
-          have misread it. Check anything your edit will rely on, and note in your record if something looks wrong.</li>
-        <li><strong>Cards are snapshots.</strong> Use "Changes since this snapshot" or "Check now" to see whether
-          someone has already edited the article.</li>
-        <li><strong>Take extra care with living people and health topics.</strong> Findings are about studies, not
-          people (<a href="https://en.wikipedia.org/wiki/Wikipedia:Biographies_of_living_persons" target="_blank" rel="noopener">WP:BLP</a>); health claims need reviews, not single studies (<a href="https://en.wikipedia.org/wiki/Wikipedia:Identifying_reliable_sources_(medicine)" target="_blank" rel="noopener">WP:MEDRS</a>).</li>
-        <li><strong>If you are unsure,</strong> raise it on the article's talk page or record "Needs more checking first".</li>
-        <li id="welcome-storage"><strong>Your records stay in this browser</strong> (a limitation of this prototype; shared storage is planned). What you type is kept as a draft as you go; a card counts as
-          reviewed only once you save it (“Save and mark done” or “Save for a second pass”). Under "Your reviews", at the top right of the page, add your initials and use
-          Export CSV or Export JSON to keep or share your records.</li>
+        <li><strong>One study rarely settles an effect.</strong> Give more weight to larger, preregistered, or multi-lab replications, and rely on reviews for broad claims. Avoid “debunked” or “confirmed”; attribute what was done and found.</li>
+        <li><strong>Extra care:</strong> follow <a href="https://en.wikipedia.org/wiki/Wikipedia:Biographies_of_living_persons" target="_blank" rel="noopener">WP:BLP</a> on living people (replications concern studies, not people) and <a href="https://en.wikipedia.org/wiki/Wikipedia:Identifying_reliable_sources_(medicine)" target="_blank" rel="noopener">WP:MEDRS</a> on health claims (reviews over single studies).</li>
+        <li id="walkthrough-storage"><strong>Edit on Wikipedia, then log here.</strong> Choose <strong>Save &amp; mark done</strong> when finished or <strong>Request second pass</strong> if someone else should check or finish. Records stay in this browser—export them under <strong>Your reviews</strong>.</li>
       </ul>
-      <p class="small">This guide and the full contributor workflow stay available from the <strong>Help</strong>
-        button while you review.</p>
     </section>
     <div class="modal-actions">
-      <label><input type="checkbox" id="welcome-hide"> Don't show this again</label>
+      <button type="button" id="walkthrough-close" class="linklike small">Close</button>
       <span class="row">
         <button type="button" id="step-back">Back</button>
         <button type="button" id="step-next" class="primary">Next</button>
-        <button type="button" id="welcome-close">Skip</button>
       </span>
     </div>
   </div>
-</div>
+</dialog>
 
 <main class="layout" id="layout">
   <aside class="filters" id="filters" aria-label="Filters" hidden>
@@ -196,30 +94,30 @@
   </section>
   <article id="detail" class="detail" tabindex="-1">
     <div class="placeholder">
-      <h2>Choose an article to review</h2>
-      <p>Each entry in the list on the left is one Wikipedia article. Click it to open its review card: the sentence
-        that cites the study, what the replication found and what, if anything, could change.</p>
-      <p>The list starts with articles marked <span class="badge repl">Adds a replication</span>, our main focus: the
-        suggested edit cites a replication the article does not cite yet. Use the buttons above the list to see other
-        kinds of suggestion. <button class="linklike" type="button" data-open-help>How this works</button></p>
+      <h2>Pick an article to review</h2>
+      <ol class="start-steps">
+        <li><strong>Check the claim</strong> — compare the Wikipedia sentence with the original study and its replication(s).</li>
+        <li><strong>Decide</strong> — edit on Wikipedia <em>in your own words</em> from sources you read, open a talk-page note, or confirm no change is needed.</li>
+        <li><strong>Log it</strong> — save your decision at the bottom of the card so others don’t duplicate work.</li>
+      </ol>
+      <p class="start-actions">
+        <button type="button" data-open-walkthrough>Take the walkthrough</button>
+        <button type="button" class="linklike" data-open-help>Read full guide</button>
+      </p>
     </div>
   </article>
 </main>
+
 <aside id="help-panel" class="help-panel" aria-labelledby="help-h" hidden>
   <div class="help-head">
-    <h2 id="help-h" class="side-h">Help</h2>
-    <div class="help-tabs" role="tablist" aria-label="Help topics">
-      <button type="button" role="tab" id="tab-how" aria-controls="help-how" aria-selected="true">How this works</button>
-      <button type="button" role="tab" id="tab-guide" aria-controls="help-guide" aria-selected="false" tabindex="-1">Contributor workflow</button>
-    </div>
-    <button type="button" id="help-close" aria-label="Close help">✕</button>
+    <h2 id="help-h" class="side-h">Guide</h2>
+    <button type="button" class="linklike small" data-open-walkthrough>Walkthrough</button>
+    <button type="button" id="help-close" aria-label="Close guide">✕</button>
   </div>
-  <div id="help-how" role="tabpanel" aria-labelledby="tab-how" class="help-body"></div>
-  <div id="help-guide" role="tabpanel" aria-labelledby="tab-guide" class="help-body" hidden><p class="small">Loading…</p></div>
+  <div id="help-guide" class="help-body"><p class="small">Loading…</p></div>
 </aside>
 <script src="config.js"></script>
 <script src="store.js"></script>
 <script src="app.js"></script>
-<script src="layouts.js"></script>
 </body>
 </html>

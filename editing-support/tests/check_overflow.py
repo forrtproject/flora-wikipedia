@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Rendered check: no card content spills past the card or is clipped, in any layout.
+"""Rendered check: no card content spills past the card or is clipped.
 
 Opens every card with all folds open and every tab panel shown and reports elements whose right edge passes
 the card, elements that clip their own content, and horizontal page scroll.
 
-    uv run -q --with playwright python editing-support/tests/check_overflow.py http://HOST:PORT/ [--widths 1500,1150,400] [--layouts current]
+    uv run -q --with playwright python editing-support/tests/check_overflow.py http://HOST:PORT/ [--widths 1500,1150,400]
 
 Exits 1 if anything overflows.
 """
@@ -18,7 +18,7 @@ from playwright.async_api import async_playwright
 
 PROBE = r"""() => {
   document.querySelectorAll('#detail details').forEach(d => d.open = true);
-  document.querySelectorAll('#detail .lpanel[hidden]').forEach(p => p.hidden = false);  // every tab's content, not just the open tab
+  document.querySelectorAll('#detail .lpanel[hidden]').forEach(p => p.hidden = false);
   const det = document.getElementById('detail'), R = det.getBoundingClientRect(), out = [];
   for (const el of det.querySelectorAll('*')) {
     if (el.closest('[hidden]')) continue;
@@ -35,10 +35,12 @@ PROBE = r"""() => {
 }"""
 
 
-async def main(base, widths, layouts):
-    root = base.split('?')[0]  # a query such as ?cards=compare is kept for the page loads
+async def main(base, widths, limit):
+    root = base.split('?')[0]
     data = 'data/suggestions-compare.json' if 'cards=' in base else 'data/suggestions.json'
     ids = [p['page_id'] for p in json.load(urllib.request.urlopen(root + data))['pages']]
+    if limit:
+        ids = ids[:limit]
     problems, errors = [], []
     async with async_playwright() as pw:
         browser = await pw.chromium.launch()
@@ -46,19 +48,14 @@ async def main(base, widths, layouts):
         page.on('pageerror', lambda e: errors.append(str(e)))
         for w in widths:
             await page.set_viewport_size({'width': w, 'height': 950})
-            for lay in layouts:
-                for pid in ids:
-                    # A unique query string forces a reload (a hash-only change would not).
-                    await page.goto(f"{base}{'&' if '?' in base else '?'}layout={lay}&welcome=0&c={lay}{w}{pid}#{pid}")
-                    await page.wait_for_selector('#detail .item', timeout=10000)
-                    for tab in (['papers', 'article', 'plan'] if lay == 'tabs' else ['']):
-                        if tab:
-                            await page.evaluate('t => document.querySelectorAll(`[data-tab="${t}"]`).forEach(x => x.click())', tab)
-                        problems += [f'{w}px {lay} #{pid} {tab}: {p}' for p in await page.evaluate(PROBE)]
+            for pid in ids:
+                await page.goto(f"{base}{'&' if '?' in base else '?'}c={w}{pid}#{pid}")
+                await page.wait_for_selector('#detail .item', timeout=10000)
+                problems += [f'{w}px #{pid}: {p}' for p in await page.evaluate(PROBE)]
         await browser.close()
     for line in problems + [f'page error: {e}' for e in errors]:
         print(line)
-    print(f'{len(ids)} cards × {len(layouts)} layouts × {len(widths)} widths: {len(problems)} overflow, {len(errors)} page errors')
+    print(f'{len(ids)} cards × {len(widths)} widths: {len(problems)} overflow, {len(errors)} page errors')
     return 1 if problems or errors else 0
 
 
@@ -66,6 +63,6 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('base')
     ap.add_argument('--widths', default='1500,1150,400')
-    ap.add_argument('--layouts', default='current,brief,tabs,desk,combo')
+    ap.add_argument('--limit', type=int, default=0)
     a = ap.parse_args()
-    sys.exit(asyncio.run(main(a.base.rstrip('/') + '/', [int(x) for x in a.widths.split(',')], a.layouts.split(','))))
+    sys.exit(asyncio.run(main(a.base.rstrip('/') + '/', [int(x) for x in a.widths.split(',')], a.limit)))
