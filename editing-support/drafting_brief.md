@@ -285,7 +285,9 @@ empty. Never verification or reading tasks; the validator rejects them.
 Record each further point once, in the item whose passage it concerns, with a `type`:
 
 - `reference_slip`: an error in a reference (misspelt author, wrong journal, wrong DOI,
-  garbled title). Give the exact reference and the correction.
+  garbled title). Give the exact reference and the correction, with the correct values
+  from the packets' bibliographic records. Contributors see these as fixes (a wrong
+  reference is cheap to correct), so record them even when the claim needs no change.
 - `wording`: a wording problem outside the paragraph where the study is cited, or a
   loose phrasing that the sources do not contradict. Give the exact sentence and the
   fix. (A sentence in the same paragraph that its citation contradicts or does not

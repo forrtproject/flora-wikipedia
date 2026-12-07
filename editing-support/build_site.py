@@ -152,8 +152,15 @@ def apply_review(draft, review):
 STRENGTH_ORDER = {'none': 0, 'optional': 1, 'edit': 2}
 
 
+def reference_fixes(draft):
+    """Errors the AI found and checked in the page's references (wrong DOI, author, title, journal, volume, pages)."""
+    return [a for a in draft.get('alternatives', []) if a.get('type') == 'reference_slip']
+
+
 def strength_class(draft):
-    """edit = fix or recommended addition; optional = optional addition; none = nothing to do."""
+    """edit = fix, recommended addition or a reference to correct; optional = optional addition; none = nothing to do."""
+    if reference_fixes(draft):  # a wrong reference is a fix, whatever the claim needs
+        return 'edit'
     es = draft.get('edit_strength')
     if es in ('fix', 'recommended_addition'):
         return 'edit'
@@ -229,6 +236,7 @@ def build_items(assignment=None):
             secondary_leads=[x for x in pk['secondary_leads'] if 'error' not in x],
             suggestion=final, best_evidence=best, two_run=two_run,
             adds_replication=adds_replication(final, pk),
+            reference_fixes=reference_fixes(final),
             kind=('judgement' if two_run and not two_run['agree'] else strength_class(final)),
             validation=dict(errors=errors, warnings=warnings),
             provenance=dict(route=route, route_label=ROUTE_LABEL.get(route, 'AI assessment'),

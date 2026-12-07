@@ -61,6 +61,12 @@ def about_md(data):
                + ''.join(f", for {v} {label}" for v, label in ((talk, 'opening a talk-page discussion'),
                                                                (defer, 'waiting for more evidence')) if v)
                + f" and for {nochange} no change.")
+    refs = [card for card in cards if card.get('reference_fixes')]
+    if refs:
+        ref_only = sum(card['suggestion']['proposed_action'] == 'no_change' for card in refs)
+        actions += (f" A wrong reference (DOI, authors, title, journal, volume or pages) also counts as a suggested edit: "
+                    f"the AI found reference errors for {len(refs)} studies, for {ref_only} of them where the cited "
+                    "text itself needs no change.")
 
     L = ['## Overview',
          f"Build `{data['build_id']}` ({data['built_at'][:10]}) covers **{len(pages)} English Wikipedia articles** "

@@ -69,12 +69,14 @@ const lvlBadge = (l, quiet) => quiet && l === 'full_text' ? '' : `<span class="l
 
 function itemKind(it) { return it.kind || (EDIT_ACTIONS.has(it.suggestion.proposed_action) ? 'edit' : 'none'); }
 const kindOf = it => (itemKind(it) === 'none' && TIER[it.no_change_tier]) || KIND[itemKind(it)];
-const actionLabel = it => it.judgement_basis === 'replication_bears_on_claim' || it.no_change_tier ? 'AI suggests no change' : ACTION[it.suggestion.proposed_action];
+const refFixes = it => it.reference_fixes || [];
+const actionLabel = it => it.suggestion.proposed_action === 'no_change' && refFixes(it).length ? 'Correct the reference'
+  : it.judgement_basis === 'replication_bears_on_claim' || it.no_change_tier ? 'AI suggests no change' : ACTION[it.suggestion.proposed_action];
 const KORDER = {edit: 0, judgement: 1, optional: 2, other: 3, none: 4};
 function pageKind(p) {
   const ks = p.items.map(itemKind);
   for (const k of ['edit', 'judgement', 'optional']) if (ks.includes(k)) return k;
-  if (p.adjacent.length || p.items.some(it => (it.suggestion.alternatives || []).length)) return 'other';
+  if (p.adjacent.length || p.items.some(it => others(it).length)) return 'other';
   return 'none';
 }
 function pageLabel(p) {
@@ -342,7 +344,8 @@ function planBlock(it) {
       <span class="ai-tag">AI draft</span>
     </div>
     ${bears ? '<p class="twoRun">A replication bears on this claim, though the AI suggested no change. Weigh the evidence below.</p>' : ''}
-    <p class="plan-gist">${esc(it.gist || s.rationale)}</p>
+    ${refFixes(it).length ? `<div class="ref-fix"><h4>${s.proposed_action === 'no_change' ? 'Fix in the reference' : 'Also fix in the reference'}</h4><ul class="tight">${refFixes(it).map(a => `<li>${esc(a.action)}</li>`).join('')}</ul></div>` : ''}
+    <p class="plan-gist">${refFixes(it).length && s.proposed_action === 'no_change' ? '<strong>The cited text itself needs no change.</strong> ' : ''}${esc(it.gist || s.rationale)}</p>
     ${it.rationale_rest ? `<details class="fold"><summary>More reasoning</summary><p>${esc(it.rationale_rest)}</p></details>` : ''}
     ${it.two_run && !it.two_run.agree ? `<p class="twoRun"><strong>Second AI run disagreed:</strong> suggested “${esc(ACTION[it.two_run.other.action])}”. ${esc(it.two_run.other.rationale)}</p>` : ''}
     ${it.two_run && it.two_run.tier_agree === false ? `<p class="twoRun"><strong>Second AI run differed:</strong> ${esc((TIER[it.two_run.other_tier] || ['Judgement call'])[0])}. ${esc(it.two_run.other.rationale)}</p>` : ''}
@@ -353,12 +356,13 @@ function planBlock(it) {
   </div>`;
 }
 
+const others = it => it.suggestion.alternatives.filter(a => a.type !== 'reference_slip');
 function decideBlock(it) {
   const s = it.suggestion;
   const checks = (s.required_checks || []).map(x => ({close: false, text: x}));
   if (s.close_call?.flagged && s.close_call.call) checks.push({close: true, text: plainCodes(s.close_call.call)});
   const folds = `${s.uncertainties.length ? `<details class="fold"><summary>Uncertainties (${s.uncertainties.length})</summary><ul class="tight">${s.uncertainties.map(u => `<li>${esc(u)}</li>`).join('')}</ul></details>` : ''}
-    ${s.alternatives.length ? `<details class="fold"><summary>Other options (${s.alternatives.length})</summary><ul class="tight">${s.alternatives.map(a => `<li>${esc(a.action)} <span class="small">${esc(a.when)}</span></li>`).join('')}</ul></details>` : ''}`;
+    ${others(it).length ? `<details class="fold"><summary>Other options (${others(it).length})</summary><ul class="tight">${others(it).map(a => `<li>${esc(a.action)} <span class="small">${esc(a.when)}</span></li>`).join('')}</ul></details>` : ''}`;
   if (!checks.length && !folds.trim()) return '';
   if (!checks.length) return `<div class="extra-folds">${folds}</div>`;
   return `<div class="decide" id="call-${it.card_id}"><h4>Decide before acting</h4>

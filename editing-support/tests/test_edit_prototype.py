@@ -474,6 +474,18 @@ class Prefilter(unittest.TestCase):
         self.assertEqual(found, {'10.1/a': 'doi', '10.1/b': None, '10.1/c': None, '10.1/d': 'doi'})
 
 
+class ReferenceFixes(unittest.TestCase):
+    def test_a_wrong_reference_makes_the_card_a_suggested_edit(self):
+        from build_site import strength_class
+        d = {'edit_strength': 'none', 'proposed_action': 'no_change', 'alternatives': []}
+        self.assertEqual(strength_class(d), 'none')
+        d['alternatives'] = [{'type': 'wording', 'action': 'x', 'when': '', 'target_article': ''}]
+        self.assertEqual(strength_class(d), 'none')
+        d['alternatives'].append({'type': 'reference_slip', 'action': 'doi=10.1/a should be 10.1/b', 'when': '', 'target_article': ''})
+        self.assertEqual(strength_class(d), 'edit')
+        self.assertEqual(strength_class(dict(d, edit_strength='optional_addition')), 'edit')
+
+
 class TwoRunTier(unittest.TestCase):
     def test_draft_tier_only_for_v6_no_change(self):
         from build_site import draft_tier

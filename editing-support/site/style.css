@@ -192,6 +192,8 @@ details { margin: .35rem 0; } summary { cursor: pointer; color: var(--accent); f
 .plan-title { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; font-size: 1rem; }
 .ai-tag { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #6741a1; background: #efe9fa; border-radius: 999px; padding: .08rem .5rem; }
 .plan-gist { margin: .45rem 0 .3rem; font-size: .97rem; }
+.ref-fix { margin: .55rem 0 .4rem; padding: .55rem .8rem; border-radius: 10px; background: #fff; border: 1px solid #d2ddf0; border-left: 4px solid #3b63b8; font-size: .92rem; }
+.ref-fix h4 { margin: 0 0 .25rem; font-size: .86rem; text-transform: uppercase; letter-spacing: .04em; color: #2c4f99; }
 .plan-points { margin-top: .6rem; padding-top: .5rem; border-top: 1px solid rgba(35, 38, 58, .08); }
 .plan-points h4 { margin: 0 0 .35rem; font-size: .86rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 dl.edit-kv { display: grid; grid-template-columns: 4.5rem 1fr; gap: .2rem .65rem; margin: .45rem 0 .2rem; font-size: .91rem; }
