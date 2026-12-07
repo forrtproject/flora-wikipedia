@@ -55,11 +55,11 @@ def cached(packet):
 
 
 def prepare(n, cached_only=False):
-    sel = pages(n)
     by_page = {}
     for p in load_packets():
         if p['language'] == 'en':
             by_page.setdefault(str(p['pageid']), []).append(p)
+    sel = [s for s in pages(n) if str(s['pageid']) in by_page]  # pages whose only replication was filtered out have no cards
     if cached_only:  # e.g. while the OpenAlex daily budget is spent
         later = [s for s in sel if not all(map(cached, by_page[str(s['pageid'])]))]
         sel = [s for s in sel if s not in later]
