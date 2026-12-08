@@ -231,7 +231,7 @@ blockquote.target { font-family: var(--serif); font-size: 1rem; line-height: 1.5
 .cite { font-family: "Figtree", system-ui, sans-serif; font-size: .78em; font-weight: 600; color: var(--muted); cursor: help; white-space: nowrap; }
 mark.focal, .cite.focal { background: none; color: var(--accent); font-family: "Figtree", system-ui, sans-serif; font-size: .82em; font-weight: 600; }
 mark.paired, .cite.paired { background: none; color: var(--ok); font-family: "Figtree", system-ui, sans-serif; font-size: .82em; font-weight: 600; }
-mark.claim { background: none; text-decoration: underline; text-decoration-color: #9aa3c4; text-underline-offset: 3px; }
+mark.claim { background: #fdeba8; color: inherit; border-radius: 2px; padding: 0 .1em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .ref { color: var(--muted); font-size: .85em; }
 .passage { background: #fbfbf8; border-left: 3px solid var(--line); border-radius: 0 8px 8px 0; padding: .55rem .8rem; white-space: pre-wrap; font-family: var(--serif); font-size: .91rem; }
 

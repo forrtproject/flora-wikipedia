@@ -266,13 +266,30 @@ function withRefs(quote, occs) {
   }
   return esc(quote);
 }
+// Marks each quote in text. Matching ignores citation markers and runs of whitespace, so a quote that leaves out
+// "[FOCAL REF: …]" still finds its sentence; the markers inside a match are still shown.
 function highlight(text, quotes) {
-  let h = markRefs(text);
-  for (const q of quotes) {
-    const e = esc(q.trim());
-    if (e.length >= 40 && h.includes(e)) h = h.replace(e, `<mark class="claim">${e}</mark>`);
+  const map = [];  // plain index -> text index
+  let plain = '';
+  const skip = new Map([...text.matchAll(MARKER)].map(m => [m.index, m[0].length]));
+  for (let i = 0; i < text.length; i++) {
+    if (skip.has(i)) { i += skip.get(i) - 1; continue; }
+    const c = /\s/.test(text[i]) ? ' ' : text[i];
+    if (c === ' ' && plain.endsWith(' ')) continue;
+    plain += c; map.push(i);
   }
-  return h;
+  const spans = [];
+  for (const q of quotes) {
+    const k = q.replace(MARKER, ' ').replace(/\s+/g, ' ').trim();
+    const at = k.length >= 20 ? plain.indexOf(k) : -1;
+    if (at < 0) continue;
+    const [a, b] = [map[at], map[at + k.length - 1] + 1];
+    if (!spans.some(([x, y]) => a < y && x < b)) spans.push([a, b]);
+  }
+  spans.sort((x, y) => x[0] - y[0]);
+  let h = '', last = 0;
+  for (const [a, b] of spans) { h += markRefs(text.slice(last, a)) + `<mark class="claim">${markRefs(text.slice(a, b))}</mark>`; last = b; }
+  return h + markRefs(text.slice(last));
 }
 const normT = t => t.toLowerCase().replace(/\s+/g, ' ').trim();
 const anchor = s => encodeURIComponent(s.replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1').replace(/'{2,}/g, '').trim().replace(/ /g, '_'))
@@ -423,7 +440,7 @@ function articleQuote(it) {
   const lead = target || s.claim_sites.find(x => x.is_visible_claim)?.visible_claim_quote || '';
   const plain = t => normT(t.replace(/\[(FOCAL REF|PAIRED REF|ref):[^\]]*\]/g, ''));
   const occ = lead ? it.occurrences.find(o => plain(o.paragraph_plain).includes(normT(lead))) : null;
-  const quotes = s.claim_sites.map(x => x.visible_claim_quote);
+  const quotes = [lead, ...s.claim_sites.map(x => x.visible_claim_quote)].filter(Boolean);
   return `${origin('wiki', `Wikipedia ${esc(it.page?.frozen_timestamp?.slice(0, 10) || '')}${occ ? ` · ${sectionLabel(occ, it.page)}` : ''}`)}
     ${lead ? `<blockquote class="target">${withRefs(lead, it.occurrences)}</blockquote>`
       : `<p>${esc(s.claim_sites[0]?.note || 'The study only appears in a list or reference section.')}</p>`}

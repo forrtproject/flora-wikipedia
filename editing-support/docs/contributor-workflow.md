@@ -100,7 +100,8 @@ from sources you have read.
 - **Keep due weight.** On broad articles or passing mentions, narrowing an
   overstated sentence is usually better than adding a paragraph on replication.
 - **FLoRA outcome labels are screening only.** They are never citable and are
-  not a verdict.
+  not a verdict. FLoRA codes them from how the replication authors describe
+  their results; see [how FLoRA codes outcomes](https://forrt.org/replication-hub/flora/#replications-different-data).
 
 ## What automatic checks verify
 
