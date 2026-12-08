@@ -50,15 +50,31 @@ create table if not exists claims (
   primary key (page_id, reviewer_id)
 );
 
+-- "Doesn't seem right" reports on a piece of AI text on a card (issue #24), kept to improve the cards and for
+-- reporting. Anyone may send one; it is linked to a reviewer only when they are signed in. `target` names the
+-- part of the card (suggestion, call:N, match, check:N, assessment); `ai_text` is the text the reader saw.
+create table if not exists ai_flags (
+  id          bigint generated always as identity primary key,
+  page_id     text not null check (page_id ~ '^[0-9]{1,12}$'),
+  card_id     text not null check (card_id ~ '^[A-Za-z0-9_-]{1,64}$'),
+  target      text not null check (target ~ '^[a-z_]{1,20}(:[0-9]{1,3})?$'),
+  ai_text     text not null default '' check (length(ai_text) <= 4000),
+  comment     text not null default '' check (length(comment) <= 2000),
+  build_id    text not null default '' check (length(build_id) <= 64),
+  reviewer_id text references reviewers on delete set null,
+  created_at  timestamptz not null default now()
+);
+
 alter table pages     enable row level security;
 alter table reviewers enable row level security;
 alter table reviews   enable row level security;
 alter table claims    enable row level security;
-revoke all on pages, reviewers, reviews, claims from anon, authenticated;
+alter table ai_flags  enable row level security;
+revoke all on pages, reviewers, reviews, claims, ai_flags from anon, authenticated;
 
 -- Caps that bound what a script holding the public key can do.
 create or replace function _limits() returns jsonb language sql immutable as
-$$ select '{"reviewers": 300, "record_bytes": 20000}'::jsonb $$;
+$$ select '{"reviewers": 300, "record_bytes": 20000, "ai_flags": 5000}'::jsonb $$;
 
 create or replace function _who(p_reviewer_id text) returns text
 language plpgsql stable security definer set search_path = public as $$
@@ -144,6 +160,44 @@ begin
   end if;
 end $$;
 
+-- Delete the caller's own record for one page (saved by mistake, or superseded by someone else's review).
+-- Returns false if there was nothing to delete.
+create or replace function delete_review(p_reviewer_id text, p_page_id text) returns boolean
+language plpgsql volatile security definer set search_path = public as $$
+declare me text := _who(p_reviewer_id); n int;
+begin
+  delete from reviews where page_id = p_page_id and reviewer_id = me;
+  get diagnostics n = row_count;
+  return n > 0;
+end $$;
+
+-- Log a "Doesn't seem right" report. p_reviewer_id is optional; an unknown ID is refused.
+create or replace function flag_ai(p_page_id text, p_card_id text, p_target text, p_ai_text text,
+  p_comment text default '', p_build_id text default '', p_reviewer_id text default null) returns bigint
+language plpgsql volatile security definer set search_path = public as $$
+declare me text; new_id bigint;
+begin
+  perform _page(p_page_id);
+  if nullif(trim(coalesce(p_reviewer_id, '')), '') is not null then me := _who(p_reviewer_id); end if;
+  if (select count(*) from ai_flags) >= (_limits()->>'ai_flags')::int then
+    raise exception 'report limit reached' using errcode = '53400'; end if;
+  insert into ai_flags (page_id, card_id, target, ai_text, comment, build_id, reviewer_id)
+  values (p_page_id, p_card_id, p_target, left(coalesce(p_ai_text, ''), 4000), left(trim(coalesce(p_comment, '')), 2000),
+          left(coalesce(p_build_id, ''), 64), me)
+  returning id into new_id;
+  return new_id;
+end $$;
+
+-- All reports, for organisers' summaries. Like review notes, they are visible to anyone with the site;
+-- reporters appear by initials only.
+create or replace function ai_flag_list() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'page_id', f.page_id, 'page_title', p.title, 'card_id', f.card_id,
+           'target', f.target, 'ai_text', f.ai_text, 'comment', f.comment, 'build_id', f.build_id,
+           'initials', r.initials, 'created_at', f.created_at) order by f.id), '[]')
+  from ai_flags f left join pages p using (page_id) left join reviewers r using (reviewer_id)
+$$;
+
 -- Everything the list and cards need, without reviewer IDs or emails.
 create or replace function board() returns jsonb
 language sql stable security definer set search_path = public as $$
@@ -165,4 +219,5 @@ $$;
 
 revoke execute on function _who(text), _page(text), _limits() from public, anon, authenticated;
 grant execute on function register_reviewer(text, text, int), sign_in(text), save_review(text, text, jsonb),
-  set_claim(text, text, boolean), board(), my_reviews(text) to anon, authenticated;
+  set_claim(text, text, boolean), board(), my_reviews(text), delete_review(text, text),
+  flag_ai(text, text, text, text, text, text, text), ai_flag_list() to anon, authenticated;

@@ -17,7 +17,7 @@ const one = async (q, p) => (await db.query(q, p)).rows[0]?.r;
 const fails = async (q, re, p) => assert.rejects(db.query(q, p), re, q);
 
 // Tables are closed to the public key; only the functions are open.
-for (const t of ['pages', 'reviewers', 'reviews', 'claims']) await fails(`select * from ${t}`, /permission denied/);
+for (const t of ['pages', 'reviewers', 'reviews', 'claims', 'ai_flags']) await fails(`select * from ${t}`, /permission denied/);
 await fails("insert into reviewers (reviewer_id, initials) values ('X#0001', 'X')", /permission denied/);
 await fails("select _who('x')", /permission denied/);
 await fails("select _page('123')", /permission denied/);
@@ -56,4 +56,31 @@ assert.equal(board.reviews.find(r => r.page_id === '123' && r.initials === 'BS')
 assert.ok(!JSON.stringify(board).includes('#'), 'board() must not reveal reviewer IDs');
 assert.ok(!JSON.stringify(board).includes('example.org'), 'board() must not reveal emails');
 assert.equal((await one("select my_reviews('BS#1312') r")).length, 1);
+
+// Deleting your own review (issue #10): only the caller's record goes; nothing to delete gives false.
+await one(`select save_review($1, '789', '{"items": {"z": "edit"}, "outcome": "done"}') r`, [c.reviewer_id]);
+assert.equal(await one("select delete_review($1, '789') r", [c.reviewer_id]), true);
+assert.equal(await one("select delete_review($1, '789') r", [c.reviewer_id]), false);
+assert.equal(await one("select delete_review('BS#1312', '456') r"), false);  // C's review of 456 is not BS's to delete
+await fails("select delete_review('ZZ#0000', '123')", /unknown reviewer/);
+const board2 = await one('select board() r');
+assert.equal(board2.reviews.length, 3);
+assert.ok(board2.reviews.some(r => r.page_id === '456'));
+assert.ok(!board2.reviews.some(r => r.page_id === '789'));
+
+// "Doesn't seem right" reports (issue #24): anonymous or signed in, validated, listed without reviewer IDs.
+const f1 = await one("select flag_ai('123', 'abc123', 'suggestion', 'AI text', ' too strong ', 'b1') r");
+const f2 = await one("select flag_ai('123', 'abc123', 'check:2', repeat('x', 5000), '', 'b1', 'bs#1312') r");
+assert.ok(Number(f2) > Number(f1));
+await fails("select flag_ai('999999', 'abc123', 'match', 't')", /unknown page/);
+await fails("select flag_ai('123', 'abc123', 'match', 't', '', '', 'ZZ#0000')", /unknown reviewer/);
+await fails("select flag_ai('123', 'abc 123', 'match', 't')", /check constraint/);
+await fails("select flag_ai('123', 'abc123', 'Match; drop', 't')", /check constraint/);
+const flags = await one('select ai_flag_list() r');
+assert.equal(flags.length, 2);
+assert.equal(flags[0].comment, 'too strong');
+assert.equal(flags[0].initials, null);
+assert.equal(flags[1].initials, 'BS');
+assert.equal(flags[1].ai_text.length, 4000);
+assert.ok(!JSON.stringify(flags).includes('#'), 'ai_flag_list() must not reveal reviewer IDs');
 console.log('schema.sql: all checks passed');

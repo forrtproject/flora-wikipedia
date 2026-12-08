@@ -114,10 +114,37 @@ const Store = (() => {
   const mine = async () => { const who = me(); return who ? attempt(() => rpc('my_reviews', {p_reviewer_id: who.reviewer_id})) : {ok: false}; };
   const claim = async (pageId, on) => attempt(() => rpc('set_claim', {p_reviewer_id: me().reviewer_id, p_page_id: pageId, p_on: on}));
 
+  // Delete the signed-in reviewer's shared record for a page, then this browser's copy. Runs in the same
+  // per-page lock as sends, so a send that is already under way finishes first and is then deleted, and a
+  // queued send finds no record left to send. The local copy stays if the shared store could not be reached.
+  function remove(pageId, who = me()) {
+    if (!shared || !who) return Promise.resolve({ok: true, local: true});
+    return serial(`${PFX}send:${who.public_id}:${pageId}`, async () => {
+      const r = await attempt(() => rpc('delete_review', {p_reviewer_id: who.reviewer_id, p_page_id: pageId}));
+      if (!r.ok) return r;
+      const qk = PFX + `u:${who.public_id}:unsynced`, q = getJSON(qk, {});
+      delete q[pageId]; set(qk, Object.keys(q).length ? JSON.stringify(q) : null);
+      set(nsFor(who) + 'page:' + pageId, null);
+      return r;
+    });
+  }
+
+  // "Doesn't seem right" reports on AI text (issue #24). Shared mode sends them, signed with the reviewer ID
+  // when there is one; local mode keeps them in this browser, and the JSON export includes them.
+  const FLAG_LOG = PFX + 'ai-flags-log';
+  const localFlags = () => getJSON(FLAG_LOG, []);
+  async function flag(f) {
+    const row = {page_id: f.page_id, card_id: f.card_id, target: f.target, ai_text: String(f.ai_text || '').slice(0, 4000),
+      comment: String(f.comment || '').trim().slice(0, 2000), build_id: String(f.build_id || '').slice(0, 64)};
+    if (!shared) { set(FLAG_LOG, JSON.stringify([...localFlags(), {...row, created_at: new Date().toISOString()}])); return {ok: true, local: true}; }
+    return attempt(() => rpc('flag_ai', {p_page_id: row.page_id, p_card_id: row.card_id, p_target: row.target, p_ai_text: row.ai_text,
+      p_comment: row.comment, p_build_id: row.build_id, p_reviewer_id: me()?.reviewer_id || null}));
+  }
+
   const forPage = id => ({reviews: board.reviews.filter(r => r.page_id === id), claims: board.claims.filter(c => c.page_id === id)});
 
   return {shared, demo, prefix: PFX, meKey: ME_KEY, ns, nsFor, me, signIn, register, signOut, refresh, push, queue, flush, pending, mine, claim, forPage,
-    status: () => ({online, lastError})};
+    remove, flag, localFlags, status: () => ({online, lastError})};
 })();
 
 // A pretend backend for ?store=demo. Mirrors the rules in supabase/schema.sql closely enough to try the flow.
@@ -180,6 +207,22 @@ const Demo = (() => {
         claims: db.claims.filter(x => Date.parse(x.started_at) > fresh).map(x => ({page_id: x.page_id, ...byId(x.reviewer_id), started_at: x.started_at}))};
     },
     my_reviews({p_reviewer_id}) { const r = who(p_reviewer_id); return db.reviews.filter(x => x.reviewer_id === r.reviewer_id).map(x => ({...x.record, updated_at: x.updated_at})); },
+    delete_review({p_reviewer_id, p_page_id}) {
+      const r = who(p_reviewer_id), n = db.reviews.length;
+      db.reviews = db.reviews.filter(x => !(x.page_id === p_page_id && x.reviewer_id === r.reviewer_id));
+      save(db); return db.reviews.length < n;
+    },
+    flag_ai({p_page_id, p_card_id, p_target, p_ai_text, p_comment, p_build_id, p_reviewer_id}) {
+      const r = p_reviewer_id ? who(p_reviewer_id) : null;
+      if (!/^[a-z_]{1,20}(:[0-9]{1,3})?$/.test(p_target)) throw new Error('bad target');
+      db.flags = db.flags || [];
+      db.flags.push({id: db.flags.length + 1, page_id: p_page_id, card_id: p_card_id, target: p_target, ai_text: p_ai_text,
+        comment: p_comment, build_id: p_build_id, reviewer_id: r?.reviewer_id || null, created_at: now()});
+      save(db); return db.flags.length;
+    },
+    ai_flag_list() {
+      return (db.flags || []).map(({reviewer_id, ...f}) => ({...f, initials: reviewer_id ? db.reviewers.find(x => x.reviewer_id === reviewer_id)?.initials : null}));
+    },
   };
   return {
     init(pages) { db = load(); if (!db) seed(pages); },

@@ -49,8 +49,11 @@ functions that check their input:
 | `set_claim(id, page_id, on)` | holder of an ID | "I'm reviewing this now", shown for 24 hours |
 | `board()` | anyone | all reviews and current claims, with initials and public IDs only |
 | `my_reviews(id)` | holder of an ID | that reviewer's records, to restore them in a new browser |
+| `delete_review(id, page_id)` | holder of an ID | deletes that reviewer's own record for a card |
+| `flag_ai(page_id, card_id, target, ai_text, comment?, build_id?, id?)` | anyone | logs a "Doesn't seem right" report on a piece of AI text, signed when an ID is given |
+| `ai_flag_list()` | anyone | all reports with page titles and reporters' initials (like review notes, visible to anyone with the site) |
 
-Every function accepts only the cards listed in `pages`. Limits: at most 300 reviewer IDs and 20 kB per review record (`_limits()` in `schema.sql`). Emails are stored only in
+Every function accepts only the cards listed in `pages`. Limits: at most 300 reviewer IDs, 20 kB per review record and 5,000 AI-text reports (`_limits()` in `schema.sql`). Emails are stored only in
 `reviewers.email`, visible to project owners in the dashboard and never returned by the functions.
 
 Rules computed in the site (`groupState` in `site/app.js`): each save ends as "done" or "second pass"

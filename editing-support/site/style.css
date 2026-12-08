@@ -273,6 +273,19 @@ blockquote.small-q { font-size: .9rem; margin: .2rem 0 .3rem; padding: .1rem 0 .
 .ledger select { margin-top: .2rem; padding: .28rem .5rem; border: 1px solid #d5d7e6; border-radius: 8px; background: #fff; font-size: .88rem; }
 .ledger textarea { width: 100%; min-height: 76px; margin-top: .2rem; border: 1px solid #d5d7e6; border-radius: 10px; padding: .5rem .7rem; font: inherit; font-size: .9rem; background: #fff; }
 .ledger .row { display: flex; gap: .55rem .7rem; align-items: center; margin-top: .6rem; flex-wrap: wrap; }
+.ledger .row .danger { color: var(--bad); font-size: .85rem; margin-left: auto; }
+
+/* "Doesn't seem right" reports on AI text (issue #24) */
+.plan-tags { display: inline-flex; align-items: center; gap: .5rem; }
+button.flag-ai { background: none; border: 0; border-radius: 0; padding: 0 .1rem; min-height: 0; font-size: .76rem; font-weight: 500;
+  color: var(--muted); text-decoration: underline dotted; text-underline-offset: 3px; white-space: nowrap; }
+button.flag-ai:hover { background: none; color: var(--bad); }
+button.flag-ai.sent { color: var(--bad); text-decoration: none; cursor: default; }
+.flag-form { grid-column: 1 / -1; margin: .5rem 0 .2rem; padding: .55rem .7rem; border: 1px solid #ecc5c5; border-radius: 10px;
+  background: var(--bad-soft); font-family: "Figtree", system-ui, sans-serif; font-style: normal; font-size: .85rem; }
+.flag-form label { display: block; font-weight: 600; color: var(--ink); }
+.flag-form textarea { display: block; width: 100%; box-sizing: border-box; margin-top: .3rem; font: inherit; font-weight: 400; min-height: 3.2rem; }
+.flag-form .row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-top: .4rem; }
 
 /* ---------- guide drawer ---------- */
 .help-panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 100vw); z-index: 9; background: #fff; box-shadow: -8px 0 30px rgba(35, 38, 58, .16); display: flex; flex-direction: column; }

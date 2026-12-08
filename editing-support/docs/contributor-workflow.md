@@ -48,6 +48,9 @@ from sources you have read.
    check (`✗ Contradicted`, `✗ Not in the source`, `? Source not obtained`) is
    shown first; read the actual paper before relying on a quote, especially when
    only an abstract was available or an excerpt is marked clipped.
+   If the AI's reading of the article or a paper looks wrong, click
+   **⚑ Doesn't seem right?** beside that text and say briefly what is off. The
+   report is logged so we can improve the cards; it does not change the card.
 4. **Choose the smallest accurate change.** Options range from no change,
    narrowing an overstated claim, or adding a short attributed sentence on the
    replication, to raising the issue on the talk page. Defer when you lack
@@ -57,6 +60,9 @@ from sources you have read.
    - **Save & mark done** when the article needs no further work.
    - **Request second pass** when someone else should check or finish it (say
      what is left in **Notes**).
+   - **Delete review** removes a review you saved by mistake or no longer
+     stand by. To change a review instead, choose another decision and save
+     again.
    - Where shared storage is enabled, sign in under **Your reviews** with your
      reviewer ID (e.g. `BS#1312`) so your reviews and “I'm reviewing this”
      claims are shared; otherwise export CSV/JSON from **Your reviews** to keep

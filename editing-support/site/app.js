@@ -94,6 +94,7 @@ function lsGet(k) { try { return localStorage.getItem(k); } catch { return null;
 function lsSet(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* not stored */ } }
 function ledgerGet(id) { try { return JSON.parse(lsGet(LS + id)) || null; } catch { return null; } }
 function ledgerPut(id, rec) { lsSet(LS + id, JSON.stringify(rec)); }
+function ledgerDel(id) { lsSet(LS + id, null); }
 function draftGet(id) { try { return JSON.parse(lsGet(LS + id + ':draft')) || null; } catch { return null; } }
 function draftPut(id, d) { lsSet(LS + id + ':draft', d ? JSON.stringify(d) : null); }
 const reviewed = p => { const r = ledgerGet(p.page_id); return !!r && p.items.every(it => r.items?.[it.card_id]); };
@@ -314,6 +315,52 @@ const allSources = it => [[it.original, 'Original study'], ...it.replications.ma
     evidence_level: it.suggestion.evidence_used.find(e => e.doi.toLowerCase() === d).evidence_level}, 'Other source'])];
 const srcHead = (src, role, lvl) => `<p class="paper-role">${role}: ${srcLink(src.doi)}${accessLink(src.doi)} <span class="src-meta">· ${esc(LEVEL[lvl || src.evidence_level] || 'read')}</span></p>`;
 
+// ---------- "Doesn't seem right" reports on AI text (issue #24) ----------
+// A button beside each piece of AI interpretation opens a short form; the report carries the text the reader saw
+// (the nearest [data-ai-scope] element) and is sent to the shared store or kept in this browser.
+const FLAGGED_KEY = Store.prefix + 'ai-flagged';
+const flaggedSet = () => { try { return new Set(JSON.parse(lsGet(FLAGGED_KEY)) || []); } catch { return new Set(); } };
+function aiFlag(cardId, target) {
+  const sent = flaggedSet().has(`${cardId}|${target}`);
+  return `<button type="button" class="flag-ai${sent ? ' sent' : ''}" data-card="${esc(cardId)}" data-flag="${esc(target)}" ${sent ? 'disabled' : 'aria-expanded="false"'}
+    title="${sent ? 'You reported this text' : 'Report this AI text as wrong or misleading; reports help us improve the cards'}">${sent ? '⚑ Reported' : '⚑ Doesn’t seem right?'}</button>`;
+}
+function aiTextOf(scope) {
+  const c = scope.cloneNode(true);
+  c.querySelectorAll('.flag-ai, .flag-form').forEach(x => x.remove());
+  return c.textContent.replace(/\s+/g, ' ').trim();
+}
+function toggleFlagForm(b) {
+  const scope = b.closest('[data-ai-scope]'), open = scope.querySelector(':scope > .flag-form');
+  if (open) { open.remove(); b.setAttribute('aria-expanded', 'false'); b.focus(); return; }
+  b.setAttribute('aria-expanded', 'true');
+  scope.insertAdjacentHTML('beforeend', `<div class="flag-form" role="group" aria-label="Report AI text">
+    <label>What seems wrong? <span class="small">(optional)</span><textarea rows="2" maxlength="2000" placeholder="E.g. the replication tested a different claim"></textarea></label>
+    <div class="row"><button type="button" class="primary flag-send">Send report</button><button type="button" class="flag-cancel">Cancel</button>
+    <span class="small flag-status" role="status"></span></div></div>`);
+  scope.querySelector(':scope > .flag-form textarea').focus();
+}
+async function sendFlag(form) {
+  const scope = form.closest('[data-ai-scope]'), b = scope.querySelector('.flag-ai[aria-expanded="true"]'), status = form.querySelector('.flag-status');
+  if (!b) return;
+  form.querySelectorAll('button').forEach(x => { x.disabled = true; });
+  status.textContent = 'Sending…';
+  const r = await Store.flag({page_id: ACTIVE, card_id: b.dataset.card, target: b.dataset.flag, ai_text: aiTextOf(scope),
+    comment: form.querySelector('textarea').value, build_id: DATA.build_id});
+  if (!r.ok) { form.querySelectorAll('button').forEach(x => { x.disabled = false; }); status.textContent = `Not sent (${r.error}). Try again.`; return; }
+  lsSet(FLAGGED_KEY, JSON.stringify([...flaggedSet(), `${b.dataset.card}|${b.dataset.flag}`]));
+  form.remove();
+  b.outerHTML = aiFlag(b.dataset.card, b.dataset.flag).replace('⚑ Reported', '⚑ Reported — thank you');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('.flag-ai');
+  if (b && !b.disabled) { e.preventDefault(); toggleFlagForm(b); return; }
+  const f = e.target.closest('.flag-form');
+  if (!f) return;
+  if (e.target.closest('.flag-send')) sendFlag(f);
+  else if (e.target.closest('.flag-cancel')) { const btn = f.closest('[data-ai-scope]').querySelector('.flag-ai[aria-expanded="true"]'); f.remove(); btn?.setAttribute('aria-expanded', 'false'); btn?.focus(); }
+});
+
 // ---------- unified card renderer ----------
 function pointerBlock(it) {
   const d = it.suggestion.draft;
@@ -338,10 +385,10 @@ function planBlock(it) {
   const isPlan = s.proposed_action !== 'defer' && ['provided', 'conditional'].includes(d.status) && k !== 'none' && k !== 'other';
   const points = s.content_points.filter(x => !/^needs/i.test(x.source));
   const bears = it.judgement_basis === 'replication_bears_on_claim';
-  return `<div class="plan-box ${cls}" id="edit-${it.card_id}">
+  return `<div class="plan-box ${cls}" id="edit-${it.card_id}" data-ai-scope>
     <div class="plan-head">
       <div class="plan-title"><strong>${esc(actionLabel(it))}</strong>${label === actionLabel(it) ? '' : ` <span class="badge ${cls}">${label}</span>`}${it.adds_replication ? ' <span class="badge repl">Adds a replication</span>' : ''}</div>
-      <span class="ai-tag">AI draft</span>
+      <span class="plan-tags">${aiFlag(it.card_id, 'suggestion')}<span class="ai-tag">AI draft</span></span>
     </div>
     ${bears ? '<p class="twoRun">A replication bears on this claim, though the AI suggested no change. Weigh the evidence below.</p>' : ''}
     ${refFixes(it).length ? `<div class="ref-fix"><h4>${s.proposed_action === 'no_change' ? 'Fix in the reference' : 'Also fix in the reference'}</h4><ul class="tight">${refFixes(it).map(a => `<li>${esc(a.action)}</li>`).join('')}</ul></div>` : ''}
@@ -366,7 +413,7 @@ function decideBlock(it) {
   if (!checks.length && !folds.trim()) return '';
   if (!checks.length) return `<div class="extra-folds">${folds}</div>`;
   return `<div class="decide" id="call-${it.card_id}"><h4>Decide before acting</h4>
-    <ul class="tight">${checks.map(x => `<li>${x.close ? '<span class="badge warn">Close call</span> ' : ''}${esc(x.text)}</li>`).join('')}</ul>
+    <ul class="tight">${checks.map((x, i) => `<li data-ai-scope>${x.close ? '<span class="badge warn">Close call</span> ' : ''}${esc(x.text)} ${aiFlag(it.card_id, `call:${i}`)}</li>`).join('')}</ul>
     ${folds}</div>`;
 }
 
@@ -399,7 +446,7 @@ function comparisonTab(it, isPlan) {
   };
   return `<div class="desk"><div class="desk-l">${articleQuote(it)}</div>
     <div class="desk-r">${origin('paper', 'Paper evidence')}
-      ${isPlan ? `<p class="ai-note desk-match"><span class="who">Match:</span> ${esc(s.specific_study_match.note)}</p>` : ''}
+      ${isPlan ? `<p class="ai-note desk-match" data-ai-scope><span class="who">Match:</span> ${esc(s.specific_study_match.note)} ${aiFlag(it.card_id, 'match')}</p>` : ''}
       ${ev(it.original, 'Original')}${it.replications.map(r => ev(r, 'Replication')).join('')}
     </div></div>`;
 }
@@ -413,9 +460,9 @@ function sourcesTab(it) {
     <p class="small">${lvlBadge(src.evidence_level)}${role === 'Replication' ? replExtra(src) : ''}</p></div>`).join('');
 
   const flagged = v.filter(x => x.result !== 'confirmed'), ok = v.filter(x => x.result === 'confirmed');
-  const checkRow = x => `<div class="split-row">
+  const checkRow = x => `<div class="split-row" data-ai-scope>
     <div class="split-ai"><p>${x.result !== 'confirmed' ? `<span class="badge ${RESULT[x.result][1]}">${RESULT[x.result][0]}</span> ` : ''}${esc(x.claim)}</p>
-      <p class="small">${srcLink(x.source)}${accessLink(x.source)} ${lvlBadge(x.evidence_level, true)}</p></div>
+      <p class="small">${srcLink(x.source)}${accessLink(x.source)} ${lvlBadge(x.evidence_level, true)} ${aiFlag(it.card_id, `check:${v.indexOf(x)}`)}</p></div>
     <div class="split-q">${x.quote ? quoteBox(x.quote, x.truncated) : '<p class="small">No passage quoted.</p>'}</div></div>`;
   const checksHead = '<div class="split-h" aria-hidden="true"><span>AI statement</span><span>Quote from paper</span></div>';
 
@@ -437,7 +484,7 @@ function methodFold(it) {
   const s = it.suggestion, v = it.validation, p = it.provenance;
   const meta = [p.model, p.finished_at ? p.finished_at.slice(0, 10) : ''].filter(Boolean).join(' · ');
   return `<details class="fold tech-fold"><summary>Technical details</summary><dl class="kv">
-    <dt>Full AI assessment</dt><dd>${esc(s.assessment)}</dd>
+    <dt>Full AI assessment</dt><dd data-ai-scope>${esc(s.assessment)} ${aiFlag(it.card_id, 'assessment')}</dd>
     <dt>Automatic checks</dt><dd>${v.errors.length ? `<span class="bad">${esc(v.errors.join('; '))}</span>` : 'Passed (quotes and citations match saved texts).'}</dd>
     ${meta ? `<dt>Generated</dt><dd>${esc(meta)}</dd>` : ''}</dl></details>`;
 }
@@ -525,6 +572,7 @@ function decisionBlock(p, rec, draft) {
       <button type="button" id="l-review" title="Ask someone else to check or finish — say what is left in Notes">Request second pass</button>
       <button type="button" id="l-open" class="primary" hidden>Save review</button>
       <button type="button" id="l-clear" title="${rec.updated_at ? 'Revert to your saved review' : 'Clear decisions and notes'}">${rec.updated_at ? 'Discard changes' : 'Clear'}</button>
+      <button type="button" id="l-delete" class="linklike danger" title="Remove your saved review of this article" ${rec.updated_at ? '' : 'hidden'}>Delete review</button>
       <span id="l-status" class="small" role="status">${statusText(rec, draft)}</span></div></section>`;
 }
 const stamp = t => esc((t || '').slice(0, 16).replace('T', ' '));
@@ -660,6 +708,8 @@ function show(id, focus) {
     if (outcome) r.outcome = outcome; else delete r.outcome;
     ledgerPut(id, r);
     draftPut(id, null);
+    document.getElementById('l-delete').hidden = false;
+    Object.assign(document.getElementById('l-clear'), {textContent: 'Discard changes', title: 'Revert to your saved review'});
     const said = outcome === 'done' ? 'Saved · Done.' : outcome === 'review' ? 'Saved · Second pass.'
       : missing ? `Saved. Choose a decision for ${missing} remaining publication${missing > 1 ? 's' : ''} to complete.`
       : 'Saved (card stays open).';
@@ -689,6 +739,22 @@ function show(id, focus) {
     document.getElementById('l-status').textContent = statusText(saved, null);
     renderList();
   };
+
+  document.getElementById('l-delete').addEventListener('click', async () => {
+    clearTimeout(NOTES_TIMER);
+    if (stale()) return;
+    const sharedRec = Store.shared && Store.me();
+    if (!confirm(`Delete your saved review of “${pg.title}”?${sharedRec ? ' It is removed for everyone in the group.' : ''} Your decisions and notes cannot be restored.`)) return;
+    const status = document.getElementById('l-status');
+    status.textContent = 'Deleting…';
+    const r = await Store.remove(id);
+    if (!r.ok) { if (ACTIVE === id) status.textContent = `Not deleted: ${r.error}. Try again.`; return; }
+    ledgerDel(id); draftPut(id, null);
+    if (Store.shared) await Store.refresh();
+    if (ACTIVE !== id) return renderAll();
+    show(id, false);
+    document.getElementById('l-status').textContent = 'Review deleted.';
+  });
 
   const checkLive = async () => {
     const inline = document.getElementById('rev-inline'), warn = document.getElementById('rev-warn');
@@ -1005,7 +1071,7 @@ async function init() {
   });
 
   document.getElementById('export-json').onclick = () => { download('flora-en-ledger.json', JSON.stringify({exported_at: new Date().toISOString(), build: DATA.build_id,
-    pages: PAGES.map(p => ledgerGet(p.page_id)).filter(Boolean)}, null, 2), 'application/json'); markExported(); };
+    pages: PAGES.map(p => ledgerGet(p.page_id)).filter(Boolean), ...(Store.shared ? {} : {ai_flags: Store.localFlags()})}, null, 2), 'application/json'); markExported(); };
   document.getElementById('export-csv').onclick = () => {
     const rows = ledgerRows();
     const cols = ['page_id', 'page_title', 'card_id', 'study', 'reviewed_revision_id', 'live_revision_checked', 'stale_revision', 'decision', 'decision_label', 'queue_decision', 'other_fix_done', 'card_usefulness', 'reviewer', 'updated_at', 'ai_suggested_action', 'notes'];
