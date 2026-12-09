@@ -444,7 +444,7 @@ function articleQuote(it) {
   return `${origin('wiki', `Wikipedia ${esc(it.page?.frozen_timestamp?.slice(0, 10) || '')}${occ ? ` · ${sectionLabel(occ, it.page)}` : ''}`)}
     ${lead ? `<blockquote class="target">${withRefs(lead, it.occurrences)}</blockquote>`
       : `<p>${esc(s.claim_sites[0]?.note || 'The study only appears in a list or reference section.')}</p>`}
-    <details class="fold"><summary>Surrounding context (${it.occurrences.length})</summary>
+    <details class="fold ctx-fold"><summary>Surrounding context (${it.occurrences.length})</summary>
       <p class="small"><mark class="focal">[this study]</mark> · <mark class="paired">[replication]</mark> · <mark class="claim">cited claim</mark></p>
       ${it.occurrences.map(o => `<h6>${sectionLabel(o, it.page).replace(/^./, c => c.toUpperCase())}${o.in_comment ? ' (hidden comment)' : ''}</h6>
         <div class="passage">${highlight(o.paragraph_plain, quotes)}</div>
@@ -632,6 +632,7 @@ const sameForm = (a, b) => JSON.stringify(a.items || {}) === JSON.stringify(b.it
 
 let NOTES_TIMER = null, CARD_OBS = null;
 function show(id, focus) {
+  if (TOUR_AT >= 0) endTour();
   ACTIVE = id;
   const p = PAGES.find(x => x.page_id === id), pg = p.page, lc = p.live_check, rec = ledgerGet(id) || baseRec(p), fl = flags(p);
   history.replaceState(null, '', '#' + id);
@@ -652,6 +653,7 @@ function show(id, focus) {
         <a href="${esc(pg.frozen_url)}" target="_blank" rel="noopener">Snapshot</a></div>
       <span class="rev-inline" id="rev-inline">Snapshot ${snapDate}</span>
       <button type="button" class="linklike small" id="l-check" title="Re-check whether Wikipedia changed since this snapshot">↻</button>
+      ${TOUR ? '<button type="button" class="linklike small tour-start" id="tour-start">Tour this card</button>' : ''}
     </div>
     <p class="rev-warn" id="rev-warn" ${lc.changed_since_frozen ? '' : 'hidden'}>⚠ Edited since ${snapDate}. <a href="${esc(pg.diff_url)}" target="_blank" rel="noopener">Check diff ↗</a> before acting.</p>
     ${fl.blp ? '<p class="care-note"><strong>Living person:</strong> findings are about studies, not people (<a href="https://en.wikipedia.org/wiki/Wikipedia:Biographies_of_living_persons" target="_blank" rel="noopener">WP:BLP</a>).</p>' : ''}
@@ -796,6 +798,10 @@ function show(id, focus) {
   renderList();
   if (focus) document.getElementById('card-title').focus({preventScroll: true});
   checkLive();
+  if (TOUR) {
+    document.getElementById('tour-start').onclick = () => startTour();
+    if (!lsGet(TOUR_SEEN)) setTimeout(startTour, 300);  // the first card someone opens
+  }
 }
 
 // ---------- group progress on a card ----------
@@ -951,6 +957,78 @@ function ledgerRows() {
     }
   }
   return rows;
+}
+
+// ---------- in-card tour (trial, ?tour=1): short notes beside the parts of the open card ----------
+const TOUR = new URLSearchParams(location.search).has('tour');
+const TOUR_SEEN = Store.prefix + 'tour-seen';
+const TOUR_STEPS = [
+  ['.card-meta .links', 'Check the live article', 'The card describes a saved snapshot. Open Live and Diff before editing in case the article has changed.'],
+  ['.plan-box', 'Suggested edit', 'The AI’s plan: what to change, where, and which sources to cite. Treat it as a lead to check, not an answer.'],
+  ['.plan-box .flag-ai', 'Doesn’t seem right?', 'If any AI text here looks wrong, tell us with this button. It does not change your review.'],
+  ['.decide', 'Decide before acting', 'The close call the AI was least sure about. Settle it from the sources before you edit.'],
+  ['.combo-box', 'Evidence', 'The Wikipedia sentence beside quotes from the papers. The second tab has full citations, free copies and the AI’s fact checks.'],
+  ['.ctx-fold > summary', 'Surrounding context', 'Where the sentence sits in the article, highlighted in yellow.'],
+  ['#record', 'Record your review', 'Edit on Wikipedia in your own words, then log what you did here so nobody repeats it.'],
+];
+let TOUR_AT = -1, TOUR_LIST = [];
+function startTour() {
+  const first = document.querySelector('#detail .item');
+  if (!first) return;
+  first.querySelector('details')?.setAttribute('open', '');
+  const cmp = first.querySelector('[data-tab="cmp"]');
+  if (cmp) selectTab(cmp.dataset.tabs, 'cmp');
+  const inFirst = sel => sel.startsWith('#') || sel.startsWith('.card-meta') ? document.querySelector('#detail ' + sel) : first.querySelector(sel);
+  TOUR_LIST = TOUR_STEPS.map(([sel, h, t]) => [inFirst(sel), h, t]).filter(([el]) => el && el.getClientRects().length);
+  lsSet(TOUR_SEEN, '1');
+  if (TOUR_LIST.length) tourStep(0);
+}
+function endTour() {
+  document.querySelector('.tour-target')?.classList.remove('tour-target');
+  document.getElementById('tour')?.remove();
+  window.removeEventListener('resize', placeTour);
+  document.getElementById('detail').removeEventListener('scroll', placeTour);
+  window.removeEventListener('scroll', placeTour);
+  TOUR_AT = -1;
+}
+function tourStep(i) {
+  const [el, h, t] = TOUR_LIST[i], last = TOUR_LIST.length - 1;
+  TOUR_AT = i;
+  document.querySelector('.tour-target')?.classList.remove('tour-target');
+  el.classList.add('tour-target');
+  let box = document.getElementById('tour');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'tour'; box.className = 'tour'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-labelledby', 'tour-h');
+    document.body.append(box);
+    box.addEventListener('keydown', e => { if (e.key === 'Escape') endTour(); });
+    box.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.tour === 'next') TOUR_AT === TOUR_LIST.length - 1 ? endTour() : tourStep(TOUR_AT + 1);
+      if (b.dataset.tour === 'back') tourStep(TOUR_AT - 1);
+      if (b.dataset.tour === 'end') endTour();
+    });
+    window.addEventListener('resize', placeTour);
+    document.getElementById('detail').addEventListener('scroll', placeTour, {passive: true});
+    window.addEventListener('scroll', placeTour, {passive: true});
+  }
+  box.innerHTML = `<p class="tour-n">${i + 1} of ${last + 1}</p><h3 id="tour-h">${esc(h)}</h3><p>${esc(t)}</p>
+    <div class="tour-actions"><button type="button" class="linklike small" data-tour="end">${i === last ? 'Close' : 'Skip tour'}</button>
+      <span>${i ? '<button type="button" data-tour="back">Back</button> ' : ''}<button type="button" class="primary" data-tour="next">${i === last ? 'Done' : 'Next'}</button></span></div>`;
+  el.scrollIntoView({block: el.offsetHeight > innerHeight * .55 ? 'start' : 'center', behavior: 'auto'});
+  placeTour();
+  box.querySelector('[data-tour="next"]').focus({preventScroll: true});
+}
+function placeTour() {
+  const box = document.getElementById('tour'), el = TOUR_LIST[TOUR_AT]?.[0];
+  if (!box || !el) return;
+  const r = el.getBoundingClientRect(), b = box.getBoundingClientRect(), gap = 10, pad = 16;
+  let top = r.bottom + gap <= innerHeight - b.height - pad ? r.bottom + gap  // below
+    : r.top - gap - b.height >= pad ? r.top - gap - b.height                 // above
+    : innerHeight - b.height - pad;                                           // tall target: pin to the bottom edge
+  const left = Math.min(Math.max(pad, r.left), innerWidth - b.width - pad);
+  box.style.top = `${Math.max(pad, top)}px`; box.style.left = `${left}px`;
 }
 
 // ---------- on-request walkthrough (native <dialog> traps focus & handles Escape) ----------
