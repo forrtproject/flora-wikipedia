@@ -16,7 +16,7 @@ import re
 import subprocess
 import urllib.parse
 
-from common import AUDIT, BOYCE, RUN, PACKETS, SEARCH, dump_json, http_get, load_json, load_packets, wikitext, wikitext_meta
+from common import AUDIT, BOYCE, OSC, RUN, PACKETS, SEARCH, dump_json, http_get, load_json, load_packets, wikitext, wikitext_meta
 import wikitext_render as wr
 
 CACHE = RUN / 'cache'
@@ -133,13 +133,22 @@ def with_skill_fulltext(rec):
     return rec
 
 
-def with_boyce_rows(rec, original_doi):
-    """Boyce et al. 2023 report per-study results only in their coded dataset: attach this original's rows."""
-    p = CACHE / 'boyce_osf' / 'rows' / f'{slug(original_doi)}.txt'
-    if rec['doi'].lower() == BOYCE and p.exists():
+def with_dataset_rows(rec, original_doi):
+    """Boyce et al. 2023 and the Reproducibility Project: Psychology (OSC 2015) report per-study results only in
+    their coded datasets and the individual replication reports: attach this original's rows and reports."""
+    doi = rec['doi'].lower()
+    if doi == BOYCE:
+        p = CACHE / 'boyce_osf' / 'rows' / f'{slug(original_doi)}.txt'
         rows = load_json(CACHE / 'boyce_osf' / 'power.json', {}).get(original_doi.lower(), [])
-        rec = dict(rec, dataset_rows_path=str(p.relative_to(RUN)),
-                   dataset_reports=[r['report_path'] for r in rows if r['credible'] and r.get('report_path')])
+        reports = [r['report_path'] for r in rows if r['credible'] and r.get('report_path')]
+    elif doi == OSC:
+        p = CACHE / 'osc_rpp' / 'rows' / f'{slug(original_doi)}.txt'
+        rows = load_json(CACHE / 'osc_rpp' / 'index.json', {}).get(original_doi.lower(), [])
+        reports = [r['report_path'] for r in rows if r.get('report_path')]
+    else:
+        return rec
+    if p.exists():
+        rec = dict(rec, dataset_rows_path=str(p.relative_to(RUN)), dataset_reports=reports)
     return rec
 
 
@@ -367,7 +376,7 @@ def build_packet(sel, packet, live):
     mentions = [par.strip() for par in article_plain.split('\n\n')
                 if MENTION.search(par) and len(par) > 80][:25]
     orig = fetch_source(packet['original_doi'])
-    rsrc = [with_boyce_rows(fetch_source(q['doi_r_norm']), packet['original_doi']) for q in reps]
+    rsrc = [with_dataset_rows(fetch_source(q['doi_r_norm']), packet['original_doi']) for q in reps]
     return dict(
         card_id=packet['packet_id'], stratum=sel['stratum'], screening_flags=dict(
             page_kind_heuristic=sel['page_kind'], context_kind=sel['context_kind'],
@@ -428,7 +437,7 @@ def render_md(pk):
                + (f"; a longer PDF text with figure and table labels: {s['fulltext_extra_path']}" if s.get('fulltext_extra_path') else '')
                + (f"; the supplementary information (per-study results, methods): {s['supplement_path']}" if s.get('supplement_path') else '')
                + (f"; the authors' coded dataset rows for this original study (its per-study result): {s['dataset_rows_path']}" if s.get('dataset_rows_path') else '')
-               + (f"; the student's full replication report (read it): {', '.join(s['dataset_reports'])}" if s.get('dataset_reports') else ''),
+               + (f"; the full report of the replication behind these rows (read it): {', '.join(s['dataset_reports'])}" if s.get('dataset_reports') else ''),
                f"Retrieved: {s['retrieved_at']}"]
         if s.get('abstract'):
             out += [f"### Abstract ({s['abstract_source']})", s['abstract']]
