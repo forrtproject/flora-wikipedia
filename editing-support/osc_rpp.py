@@ -144,7 +144,8 @@ def main():
         rows = [r for r in rpp if r['Completion (R)'].strip() == '1' and (
             (len(k) >= 15 and (key(r['Study Title (O)']).startswith(k) or k.startswith(key(r['Study Title (O)']))))
             or node(r['Project URL']) in {node(fr['url_r']) for fr in flora.get(doi, [])})]
-        # FLoRA's url_r is used only where it is the RP:P project; some point to dead OSF nodes (404)
+        # FLoRA's url_r is the RP:P project or, for some rows, the report file itself (an OSF file GUID, not a node);
+        # the project comes from the master data, whose report pick matched FLoRA's file in every such case
         nodes = list(dict.fromkeys(node(r['Project URL']) for r in rows))
         entries = []
         for nid in nodes:
