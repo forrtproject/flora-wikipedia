@@ -79,6 +79,8 @@ def family(name):
     m = re.search(r'\(([^()]+)\)\s*$', name)
     if m:
         return m.group(1)
+    if re.search(r'\b(Consortium|Collaboration|Group|Network|Committee|Project)$', name):  # a group author
+        return re.sub(r'^[Tt]he ', '', name)
     t = [x.strip(',') for x in name.split() if x.strip(',').lower() not in SUFFIXES]
     while len(t) > 1 and re.fullmatch(r'[A-Z]\.?', t[-1]):
         t.pop()
@@ -490,11 +492,23 @@ def source_labels(cards, fetch=False):
             dump_json(path, dict(doi=doi, retrieved_at=datetime.datetime.now(datetime.timezone.utc).isoformat(
                 timespec='seconds'), crossref=rec))
         c = meta.get(doi) or (load_json(path) or {}).get('crossref') or {}
+        if fetch and not c.get('authors') and not (load_json(path) or {}).get('openalex_authors_tried'):
+            try:  # Crossref has no authors for some works (consortium papers, some journals): ask OpenAlex
+                w = json.loads(http_get(f'https://api.openalex.org/works/doi:{doi}'))
+                c = dict(c, authors=[a['author']['display_name'] for a in w.get('authorships', [])],
+                         year=c.get('year') or w.get('publication_year'), title=c.get('title') or w.get('title') or '')
+            except Exception:
+                pass
+            dump_json(path, dict(doi=doi, retrieved_at=datetime.datetime.now(datetime.timezone.utc).isoformat(
+                timespec='seconds'), crossref=c, openalex_authors_tried=True))
+        if not c.get('authors'):  # an author lookup cached for a work whose evidence record has none
+            c = (load_json(path) or {}).get('crossref') or c
         if not c.get('authors') and not c.get('year'):
             missing.append(doi)
             out[doi] = dict(label=f'doi:{doi}', citation=f'doi:{doi}')
             continue
-        out[doi] = dict(label=author_year(c), citation=cite(dict(crossref=c, doi=doi)))
+        out[doi] = dict(label=author_year(c), citation=cite(dict(crossref=c, doi=doi)),
+                        short_title=short(dict(crossref=c)).split(': ', 1)[1])
     # Same author-year for different papers: add a, b, … in DOI order so labels stay unique.
     by_label = {}
     for doi, v in out.items():
@@ -768,7 +782,7 @@ def main():
         for src in [c['original'], *c['replications']]:
             lab = sources.get(src['doi'].lower())
             if src['citation'].startswith('Unknown authors') and lab and not lab['label'].startswith('doi:'):
-                src['citation'], src['short'] = lab['citation'], lab['label'] + src['short'][src['short'].index(':'):]
+                src['citation'], src['short'] = lab['citation'], f"{lab['label']}: {lab['short_title']}"
     copies = free_copies(sources, fetch=a.fetch_labels)
     for doi, v in sources.items():
         if doi in copies:
