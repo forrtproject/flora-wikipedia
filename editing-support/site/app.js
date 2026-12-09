@@ -632,7 +632,7 @@ const sameForm = (a, b) => JSON.stringify(a.items || {}) === JSON.stringify(b.it
 
 let NOTES_TIMER = null, CARD_OBS = null;
 function show(id, focus) {
-  if (TOUR_AT >= 0) endTour();
+  endTour();
   ACTIVE = id;
   const p = PAGES.find(x => x.page_id === id), pg = p.page, lc = p.live_check, rec = ledgerGet(id) || baseRec(p), fl = flags(p);
   history.replaceState(null, '', '#' + id);
@@ -653,7 +653,7 @@ function show(id, focus) {
         <a href="${esc(pg.frozen_url)}" target="_blank" rel="noopener">Snapshot</a></div>
       <span class="rev-inline" id="rev-inline">Snapshot ${snapDate}</span>
       <button type="button" class="linklike small" id="l-check" title="Re-check whether Wikipedia changed since this snapshot">↻</button>
-      ${TOUR ? '<button type="button" class="linklike small tour-start" id="tour-start">Tour this card</button>' : ''}
+      <button type="button" class="linklike small tour-start" id="tour-start">Tour this card</button>
     </div>
     <p class="rev-warn" id="rev-warn" ${lc.changed_since_frozen ? '' : 'hidden'}>⚠ Edited since ${snapDate}. <a href="${esc(pg.diff_url)}" target="_blank" rel="noopener">Check diff ↗</a> before acting.</p>
     ${fl.blp ? '<p class="care-note"><strong>Living person:</strong> findings are about studies, not people (<a href="https://en.wikipedia.org/wiki/Wikipedia:Biographies_of_living_persons" target="_blank" rel="noopener">WP:BLP</a>).</p>' : ''}
@@ -678,7 +678,7 @@ function show(id, focus) {
     CARD_OBS.observe(document.getElementById('card-title'));
   }
 
-  document.getElementById('back').onclick = () => { document.getElementById('layout').classList.remove('has-card'); document.querySelector(`.card-btn[data-id="${id}"]`)?.focus(); };
+  document.getElementById('back').onclick = () => { endTour(); document.getElementById('layout').classList.remove('has-card'); document.querySelector(`.card-btn[data-id="${id}"]`)?.focus(); };
   clearTimeout(NOTES_TIMER);
   const drawnFor = LS;
   const stale = () => { if (drawnFor === Store.ns() + 'page:') return false; setNamespace(); paintIdentity(); reshow(); return true; };
@@ -798,10 +798,7 @@ function show(id, focus) {
   renderList();
   if (focus) document.getElementById('card-title').focus({preventScroll: true});
   checkLive();
-  if (TOUR) {
-    document.getElementById('tour-start').onclick = () => startTour();
-    if (!lsGet(TOUR_SEEN)) setTimeout(startTour, 300);  // the first card someone opens
-  }
+  document.getElementById('tour-start').onclick = () => startTour();
 }
 
 // ---------- group progress on a card ----------
@@ -959,37 +956,38 @@ function ledgerRows() {
   return rows;
 }
 
-// ---------- in-card tour (trial, ?tour=1): short notes beside the parts of the open card ----------
-const TOUR = new URLSearchParams(location.search).has('tour');
-const TOUR_SEEN = Store.prefix + 'tour-seen';
+// ---------- in-card tour ("Tour this card"): short notes beside the parts of the open card ----------
 const TOUR_STEPS = [
-  ['.card-meta .links', 'Check the live article', 'The card describes a saved snapshot. Open Live and Diff before editing in case the article has changed.'],
-  ['.plan-box', 'Suggested edit', 'The AI’s plan: what to change, where, and which sources to cite. Treat it as a lead to check, not an answer.'],
-  ['.plan-box .flag-ai', 'Doesn’t seem right?', 'If any AI text here looks wrong, tell us with this button. It does not change your review.'],
-  ['.decide', 'Decide before acting', 'The close call the AI was least sure about. Settle it from the sources before you edit.'],
-  ['.combo-box', 'Evidence', 'The Wikipedia sentence beside quotes from the papers. The second tab has full citations, free copies and the AI’s fact checks.'],
-  ['.ctx-fold > summary', 'Surrounding context', 'Where the sentence sits in the article, highlighted in yellow.'],
-  ['#record', 'Record your review', 'Edit on Wikipedia in your own words, then log what you did here so nobody repeats it.'],
+  ['.card-meta', 'Check the live article', 'The card describes a saved snapshot. The snapshot note says whether the article has changed since; open Live and Diff before editing.'],
+  ['.plan-head', 'AI suggestion', 'An edit to make, or why no change may be needed. Treat it as a lead to check, not an answer.'],
+  ['.plan-box .flag-ai', 'Doesn’t seem right?', 'If any AI text looks wrong, tell us with this button. It does not change your review.'],
+  ['.decide', 'Decide before acting', 'Questions to settle from the sources before you edit, including any close call the AI was unsure about.'],
+  ['.ltabs', 'Evidence', 'The Wikipedia sentence and quotes from the papers. The second tab has full citations, free copies and the AI’s fact checks.'],
+  ['.ctx-fold > summary', 'Surrounding context', 'Open this to see the paragraph around the sentence, with the sentence highlighted in yellow.'],
+  ['#record-h', 'Record your review', 'Log your decision here, including when you leave the article unchanged, so nobody repeats the work.'],
 ];
 let TOUR_AT = -1, TOUR_LIST = [];
 function startTour() {
   const first = document.querySelector('#detail .item');
   if (!first) return;
-  first.querySelector('details')?.setAttribute('open', '');
+  first.querySelector(':scope > details > summary > .item-head')?.closest('details').setAttribute('open', '');  // multi-study cards fold each publication
   const cmp = first.querySelector('[data-tab="cmp"]');
   if (cmp) selectTab(cmp.dataset.tabs, 'cmp');
   const inFirst = sel => sel.startsWith('#') || sel.startsWith('.card-meta') ? document.querySelector('#detail ' + sel) : first.querySelector(sel);
   TOUR_LIST = TOUR_STEPS.map(([sel, h, t]) => [inFirst(sel), h, t]).filter(([el]) => el && el.getClientRects().length);
-  lsSet(TOUR_SEEN, '1');
   if (TOUR_LIST.length) tourStep(0);
 }
-function endTour() {
+const tourKey = e => { if (e.key === 'Escape' && TOUR_AT >= 0) { e.preventDefault(); endTour(true); } };
+function endTour(refocus = false) {
+  if (TOUR_AT < 0) return;
   document.querySelector('.tour-target')?.classList.remove('tour-target');
   document.getElementById('tour')?.remove();
   window.removeEventListener('resize', placeTour);
   document.getElementById('detail').removeEventListener('scroll', placeTour);
   window.removeEventListener('scroll', placeTour);
+  document.removeEventListener('keydown', tourKey);
   TOUR_AT = -1;
+  if (refocus) document.getElementById('tour-start')?.focus({preventScroll: true});
 }
 function tourStep(i) {
   const [el, h, t] = TOUR_LIST[i], last = TOUR_LIST.length - 1;
@@ -1001,13 +999,13 @@ function tourStep(i) {
     box = document.createElement('div');
     box.id = 'tour'; box.className = 'tour'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-labelledby', 'tour-h');
     document.body.append(box);
-    box.addEventListener('keydown', e => { if (e.key === 'Escape') endTour(); });
+    document.addEventListener('keydown', tourKey);
     box.addEventListener('click', e => {
       const b = e.target.closest('button');
       if (!b) return;
-      if (b.dataset.tour === 'next') TOUR_AT === TOUR_LIST.length - 1 ? endTour() : tourStep(TOUR_AT + 1);
+      if (b.dataset.tour === 'next') TOUR_AT === TOUR_LIST.length - 1 ? endTour(true) : tourStep(TOUR_AT + 1);
       if (b.dataset.tour === 'back') tourStep(TOUR_AT - 1);
-      if (b.dataset.tour === 'end') endTour();
+      if (b.dataset.tour === 'end') endTour(true);
     });
     window.addEventListener('resize', placeTour);
     document.getElementById('detail').addEventListener('scroll', placeTour, {passive: true});
@@ -1043,6 +1041,7 @@ function showStep(i) {
   document.querySelector('#walkthrough .modal-box').scrollTop = 0;
 }
 function openWalkthrough() {
+  endTour();
   const dlg = document.getElementById('walkthrough');
   WALKTHROUGH_RETURN = document.activeElement;
   showStep(0);
@@ -1073,6 +1072,7 @@ async function loadGuide() {
   }
 }
 async function openHelp(anchor = '') {
+  endTour();
   document.getElementById('help-panel').hidden = false;
   document.body.classList.add('help-open');
   document.getElementById('open-help').setAttribute('aria-expanded', 'true');

@@ -347,7 +347,7 @@ body.cards-compare .detail > .cmp { max-width: none; }
   .flash { animation: none; background: var(--accent-soft); }
 }
 
-/* In-card tour (trial, ?tour=1) */
+/* In-card tour ("Tour this card") */
 .tour-target { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: 6px; scroll-margin-top: 4.5rem; }
 .tour { position: fixed; z-index: 30; width: min(21rem, calc(100vw - 32px)); background: #fff; color: var(--ink); border-radius: 12px; box-shadow: 0 8px 28px rgba(35, 38, 58, .24); border-top: 4px solid var(--accent); padding: .8rem 1rem .75rem; font-size: .9rem; }
 .tour h3 { margin: 0 0 .3rem; font-size: 1rem; }
