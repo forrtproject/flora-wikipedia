@@ -302,8 +302,15 @@ function sectionLabel(o, page, link = true) {
   return `${sub ? 'subsection' : 'section'} ${named}${sub && o.section_parent ? ` of “${esc(plain(o.section_parent))}”` : ''}`;
 }
 const origin = (kind, text) => `<p class="origin origin-${kind}"><span>${text}</span></p>`;
-const roleOf = (it, doi) => doi.toLowerCase() === it.original.doi.toLowerCase() ? 'original'
-  : it.replications.some(r => r.doi.toLowerCase() === doi.toLowerCase()) ? 'replication' : 'other source';
+// What each FLoRA-linked paper is, as the AI coded it after reading it: FLoRA lists reanalyses and reproductions
+// beside replications, and a card should not call them all "Replication".
+const REPL_KIND = {reproduction: 'Reproduction', reanalysis: 'Reanalysis', other: 'Linked study'};
+const replKind = (it, r) => REPL_KIND[it.suggestion.replications_assessed?.find(a => (a.doi || '').toLowerCase() === r.doi.toLowerCase())?.method] || 'Replication';
+const roleOf = (it, doi) => {
+  if (doi.toLowerCase() === it.original.doi.toLowerCase()) return 'original';
+  const r = it.replications.find(x => x.doi.toLowerCase() === doi.toLowerCase());
+  return r ? replKind(it, r).toLowerCase() : 'other source';
+};
 const plainCodes = t => t.replace(/\b(fix|recommended_addition|optional_addition|no_change|narrow_claim|remove_citation|remove_unsupported_claim|replace_source|upgrade_source|contextualise|talk_page|listed_only|already_reported|confirms_claim|named_without_finding|tests_other_claim|reproduction_confirms|not_applicable|edit_strength|proposed_action|scope_or_policy_limit|not_determinable|already_covered|likely_no_change|judgement_call)\b/g, m => m.replace(/_/g, ' '));
 const truncTag = t => t ? '<span class="trunc-note" title="This PDF excerpt appears cut off at a line or column break; check the paper directly">excerpt clipped — check paper</span>' : '';
 const quoteBox = (q, truncated) => `<blockquote class="excerpt">“${esc(q)}”${truncTag(truncated)}</blockquote>`;
@@ -327,7 +334,7 @@ const otherSources = it => {
   const known = [it.original.doi, ...it.replications.map(r => r.doi)].map(x => x.toLowerCase());
   return [...new Set(it.suggestion.evidence_used.map(e => e.doi.toLowerCase()).filter(d => !known.includes(d)))];
 };
-const allSources = it => [[it.original, 'Original study'], ...it.replications.map(r => [r, 'Replication']),
+const allSources = it => [[it.original, 'Original study'], ...it.replications.map(r => [r, replKind(it, r)]),
   ...otherSources(it).map(d => [{doi: d, citation: SOURCES[d]?.citation || d,
     evidence_level: it.suggestion.evidence_used.find(e => e.doi.toLowerCase() === d).evidence_level}, 'Other source'])];
 const srcHead = (src, role, lvl) => `<p class="paper-role">${role}: ${srcLink(src.doi)}${accessLink(src.doi)} <span class="src-meta">· ${esc(LEVEL[lvl || src.evidence_level] || 'read')}</span></p>`;
@@ -464,7 +471,7 @@ function comparisonTab(it, isPlan) {
   return `<div class="desk"><div class="desk-l">${articleQuote(it)}</div>
     <div class="desk-r">${origin('paper', 'Paper evidence')}
       ${isPlan ? `<p class="ai-note desk-match" data-ai-scope><span class="who">Match:</span> ${esc(s.specific_study_match.note)} ${aiFlag(it.card_id, 'match')}</p>` : ''}
-      ${ev(it.original, 'Original')}${it.replications.map(r => ev(r, 'Replication')).join('')}
+      ${ev(it.original, 'Original')}${it.replications.map(r => ev(r, replKind(it, r))).join('')}
     </div></div>`;
 }
 
@@ -474,7 +481,7 @@ function sourcesTab(it) {
   const papers = allSources(it).map(([src, role]) => `<div class="paper paper-wide">
     <p class="paper-role">${role}</p>
     <p>${esc(src.citation)}<br>${doiLink(src.doi)} ${accessLink(src.doi, true)}</p>
-    <p class="small">${lvlBadge(src.evidence_level)}${role === 'Replication' ? replExtra(src) : ''}</p></div>`).join('');
+    <p class="small">${lvlBadge(src.evidence_level)}${it.replications.includes(src) ? replExtra(src) : ''}</p></div>`).join('');
 
   const flagged = v.filter(x => x.result !== 'confirmed'), ok = v.filter(x => x.result === 'confirmed');
   const checkRow = x => `<div class="split-row" data-ai-scope>
@@ -513,7 +520,7 @@ function itemCard(it, i, n) {
   const flaggedCount = (s.verifications || []).filter(x => x.result !== 'confirmed').length;
   const tab = (t, text, on) => `<button type="button" role="tab" class="ltab" id="tab-${id}-${t}" aria-controls="panel-${id}-${t}" data-tabs="${id}" data-tab="${t}" aria-selected="${on}" tabindex="${on ? 0 : -1}">${text}</button>`;
   const panel = (t, body, on) => `<div class="lpanel" role="tabpanel" id="panel-${id}-${t}" aria-labelledby="tab-${id}-${t}" data-panel="${id}:${t}" ${on ? '' : 'hidden'}>${body}</div>`;
-  const papersLine = `<p class="papers small"><span class="who">Papers:</span> original ${srcLink(it.original.doi)}${accessLink(it.original.doi)}${it.replications.map(r => ` · replication ${srcLink(r.doi)}${accessLink(r.doi)}`).join('')}</p>`;
+  const papersLine = `<p class="papers small"><span class="who">Papers:</span> original ${srcLink(it.original.doi)}${accessLink(it.original.doi)}${it.replications.map(r => ` · ${replKind(it, r).toLowerCase()} ${srcLink(r.doi)}${accessLink(r.doi)}`).join('')}</p>`;
   const srcTabLabel = `Sources &amp; fact checks${flaggedCount ? ` <span class="badge bad">${flaggedCount} flagged</span>` : vCount ? ` <span class="n">${vCount}</span>` : ''}`;
   const body = `${papersLine}${planBlock(it)}${decideBlock(it)}
     <div class="combo-box" id="ev-${id}"><div class="ltabs" role="tablist" aria-label="Evidence">${tab('cmp', 'Article &amp; key evidence', true)}${tab('sources', srcTabLabel, false)}</div>
