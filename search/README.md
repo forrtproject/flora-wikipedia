@@ -173,23 +173,47 @@ signals and a combined status:
 Rows are also split by `kind`: withdrawals of out-of-date versions and retract-and-replace
 notices (mostly superseded Cochrane reviews) are `superseded or replaced`, which does not
 discredit the finding; everything else is `retraction`. `social_science` marks Retraction
-Watch's `(SOC)` subjects, the field closest to FLoRA.
+Watch's `(SOC)` subjects, the field closest to FLoRA. `reason_group` condenses Retraction
+Watch's reason tags into the most serious group present: `fabrication or manipulation`
+(fabricated or manipulated data, images or results; hoaxes, paper mills, generated
+content), `error or unreliable results` (errors, irreproducible or unreliable results,
+contamination, duplicated images or data), `ethics or publication process` (plagiarism,
+duplicate publication, authorship, consent or ethics approval, compromised peer review),
+or `unclear` (only investigation, generic misconduct or no-information tags). The full
+tags stay in `retraction_reason`.
 
 **Results** (Retraction Watch commit `3617c5e`, 8 December 2026: 62,936 retracted DOIs;
 English link inventory of 4 December 2026; wikitext retrieved 9 December 2026):
 
 | | Page–paper combinations | Papers | Pages | Prose or heading | Citation flag only | Elsewhere on page | No signal |
 |---|---|---|---|---|---|---|---|
-| Retractions | 508 | 399 | 332 | 318 | 146 | 1 | 43 |
+| Retractions | 505 | 397 | 329 | 318 | 145 | 1 | 41 |
 | … social sciences | 61 | 48 | 53 | 41 | 19 | 0 | 1 |
-| Superseded or replaced | 49 | 33 | 45 | 0 | 20 | 3 | 26 |
+| Superseded or replaced | 52 | 35 | 46 | 0 | 21 | 3 | 28 |
+
+| Retractions by reason group | Combinations | Prose or heading | Citation flag only | No signal |
+|---|---|---|---|---|
+| Fabrication or manipulation | 112 | 68 | 34 | 10 |
+| Error or unreliable results | 299 | 207 | 76 | 15 |
+| Ethics or publication process | 68 | 34 | 23 | 11 |
+| Unclear | 26 | 9 | 12 | 5 |
 
 Most cited retractions are visibly marked, chiefly because the `{{Retracted}}` template
 links the notice DOI (433 of 557 combinations carry it). The signals do not show whether
 the article still relies on the retracted finding: a citation flagged only by a template
 can still support a claim in the article's own voice, and a paragraph's "retract" can
-refer to a different paper. Both need reading, as with the replication audit. The 146
+refer to a different paper. Both need reading, as with the replication audit. The 145
 "citation flag only" retractions are the closest analogue to the replication review cards.
+
+A December 2026 check of 40 randomly sampled "citation flag only" rows (excluding the 27
+rows of the Schön scandal's list of withdrawn papers; single coder, coding in the run's
+`output/flagged_only_sample_coding.csv`) found 13 needing a clear edit: 5 where the article
+states the retracted finding, 8 where the retracted paper is the only source for a claim
+that probably still holds. A further 2 needed the current version cited, 5 minor citation
+cleanup, 1 a judgement call, and 19 no edit, mostly because the article documents the
+retraction elsewhere on the page. That suggests about 40 (roughly 25–55) clear edits
+among the 119 non-Schön rows. All 5 finding-level edits had fabrication, error or unclear
+reasons; the 4 clear edits with ethics or process reasons were all source replacements.
 
 ## Review queue and Wikidata sample
 

@@ -37,6 +37,10 @@ check(status[["10.1234/tag"]] == "flagged in citation only" && out$template_on_c
 check(status[["10.1234/none"]] == "no retraction signal detected" && !out$notice_doi_on_page[out$doi_o_norm == "10.1234/none"],
       "placeholder notice never counts as co-citation")
 check(out$kind[out$doi_o_norm == "10.1234/old"] == "superseded or replaced", "out-of-date withdrawal separated")
+check(identical(reason_group(c("Plagiarism of Text;+Falsification/Fabrication of Data;", "Error in Data;Plagiarism of Text;",
+  "Lack of IRB/IACUC Approval and/or Compliance;", "Investigation by ORI;Misconduct by Author;", NA)),
+  c("fabrication or manipulation", "error or unreliable results", "ethics or publication process", "unclear", "unclear")),
+  "reason group takes the most serious tag")
 check(status[["10.1234/list"]] == "flagged in citation only", "list-entry template detected; later section ignored")
 s <- read_json(file.path(OUTPUT_DIR, "summary.json"), simplifyVector = TRUE)
 check(s$retractions$retraction$page_paper_combinations == 4 && s$retractions$retraction_social_science$page_paper_combinations == 1,
