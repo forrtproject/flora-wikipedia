@@ -171,6 +171,10 @@ details { margin: .35rem 0; } summary { cursor: pointer; color: var(--accent); f
 .links-l { color: var(--muted); font-weight: 600; }
 .rev-inline { color: var(--muted); font-size: .84rem; margin-left: auto; }
 .rev-warn { background: var(--warn-soft); color: var(--warn); padding: .45rem .8rem; border-radius: 10px; font-size: .88rem; margin: .4rem 0; }
+.retract-note { border: 1px solid #ecc3c3; background: #fff7f7; border-radius: 10px; padding: .55rem .85rem; margin: .5rem 0 .8rem; }
+.retract-note h3 { margin: 0 0 .3rem; font-size: .95rem; color: var(--bad); }
+.retract-note li { margin: .25rem 0; font-size: .9rem; }
+.retract-note p { margin: .35rem 0 0; }
 .care-note { background: var(--bad-soft); color: var(--bad); padding: .45rem .8rem; border-radius: 10px; font-size: .88rem; margin: .4rem 0; }
 
 .overview { background: var(--bg); border-radius: 12px; padding: .65rem 1rem; margin: .7rem 0 1rem; }

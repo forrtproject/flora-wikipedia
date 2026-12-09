@@ -122,6 +122,36 @@ function groupBadges(p) {
   return claim + stateBadge(g);
 }
 
+// ---------- retracted papers (Retraction Watch) ----------
+const retracted = p => (p.retractions || []).filter(r => r.kind === 'retraction');
+const RETRACTION_VALUES = ['FLoRA study retracted', 'Other cited paper retracted', 'Retraction not marked on page',
+  'Withdrawn or replaced version', 'No retracted papers'];
+function retractionFacet(p) {
+  const r = retracted(p), v = [];
+  if (r.some(x => x.role === 'flora')) v.push(RETRACTION_VALUES[0]);
+  if (r.some(x => x.role === 'other')) v.push(RETRACTION_VALUES[1]);
+  if (r.some(x => !x.marked_on_citation)) v.push(RETRACTION_VALUES[2]);
+  if ((p.retractions || []).some(x => x.kind !== 'retraction')) v.push(RETRACTION_VALUES[3]);
+  return v.length ? v : [RETRACTION_VALUES[4]];
+}
+const firstAuthor = a => { const n = (a || '').split(';').filter(Boolean); return n.length ? n[0].trim().split(' ').pop() + (n.length > 2 ? ' et al.' : n.length === 2 ? ' & ' + n[1].trim().split(' ').pop() : '') : 'Unknown'; };
+function retractionBlock(p) {
+  const rs = p.retractions || [];
+  if (!rs.length) return '';
+  const row = r => {
+    const what = r.kind === 'retraction' ? 'Retracted' : 'Withdrawn or replaced';
+    const notice = r.notice_dois.length ? ` (<a href="https://doi.org/${esc(r.notice_dois[0])}" target="_blank" rel="noopener">notice</a>)` : '';
+    const mark = r.marked_on_citation ? '<span class="badge none">Marked on the page</span>'
+      : '<span class="badge care" title="No {{Retracted}} template or notice DOI found on the page">Not marked on the page</span>';
+    return `<li><strong>${r.role === 'flora' ? 'FLoRA study on this card' : 'Other paper cited on this page'}:</strong>
+      ${esc(firstAuthor(r.authors))} (${esc(r.year || 'n.d.')}), <a href="https://doi.org/${esc(r.doi)}" target="_blank" rel="noopener">${esc(r.title)}</a>.
+      ${what} ${esc(r.retraction_date.slice(0, 4))}${notice}. <span title="${esc(r.reasons.join('; '))}">Reason: ${esc(r.reason_group)}</span>. ${mark}</li>`;
+  };
+  return `<section class="retract-note" id="retractions" aria-labelledby="retract-h"><h3 id="retract-h">Retracted papers cited on this page</h3>
+    <ul class="tight">${rs.map(row).join('')}</ul>
+    <p class="small">From the <a href="https://gitlab.com/crossref/retraction-watch-data" target="_blank" rel="noopener">Retraction Watch database</a>. Hover a reason for the full list. A mark on the page does not mean the text no longer relies on the paper; check the sentences it supports.</p></section>`;
+}
+
 // ---------- list, triage controls and filters ----------
 const SEGMENTS = [
   ['all', 'All', () => true],
@@ -137,6 +167,7 @@ const FACETS = [
   ['access', 'Paper access', p => needsLibrary(p) ? 'Some need library access' : 'All free to read', true],
   ['care', 'Extra care', p => [flags(p).blp && 'Living person (BLP)', flags(p).medrs && 'Health / medical (MEDRS)',
     p.live_check.changed_since_frozen && 'Article edited since'].filter(Boolean), true],
+  ['retraction', 'Retractions', retractionFacet, true, RETRACTION_VALUES],
   ['scope', 'Article type', p => SCOPE[p.items[0].suggestion.article_scope] || p.items[0].suggestion.article_scope, true],
   ['many', 'Publications on page', p => p.items.length > 1 ? 'Several' : 'One', false],
   ['evidence', 'What AI read', p => [...new Set(p.items.map(i => LEVEL[i.best_evidence]))], false]
@@ -223,6 +254,7 @@ function renderList() {
       ${!ONLY_REPL && pageRepl(p) ? '<span class="badge repl">Adds a replication</span>' : ''}
       ${fl.blp ? '<span class="badge care">Living person</span>' : ''}${fl.medrs ? '<span class="badge care">Health</span>' : ''}
       ${p.live_check.changed_since_frozen ? '<span class="badge warn">Edited</span>' : ''}
+      ${retracted(p).length ? '<span class="badge care" title="Cites a retracted paper">Retracted source</span>' : ''}
       ${reviewed(p) ? `<span class="badge done">✓ ${Store.shared ? 'You reviewed' : 'Reviewed'}</span>` : ''}${hasDraft(p) ? `<span class="badge draft">${reviewed(p) ? 'Unsaved' : 'Draft'}</span>` : ''}
       ${groupBadges(p)}</span></button></li>`;
   }).join('') || '<li class="small empty-list">No articles match. Try clearing search or filters, or turning off “Adds a replication only”.</li>';
@@ -663,7 +695,7 @@ function show(id, focus) {
     <p class="rev-warn" id="rev-warn" ${lc.changed_since_frozen ? '' : 'hidden'}>⚠ Edited since ${snapDate}. <a href="${esc(pg.diff_url)}" target="_blank" rel="noopener">Check diff ↗</a> before acting.</p>
     ${fl.blp ? '<p class="care-note"><strong>Living person:</strong> findings are about studies, not people (<a href="https://en.wikipedia.org/wiki/Wikipedia:Biographies_of_living_persons" target="_blank" rel="noopener">WP:BLP</a>).</p>' : ''}
     ${fl.medrs ? '<p class="care-note"><strong>Health / medical:</strong> single studies and replications are usually not enough (<a href="https://en.wikipedia.org/wiki/Wikipedia:Identifying_reliable_sources_(medicine)" target="_blank" rel="noopener">WP:MEDRS</a>).</p>' : ''}
-    ${cardBody(p)}${otherFixesBlock(p)}${Store.shared ? '<section class="group" id="group" aria-labelledby="group-h" hidden></section>' : ''}${decisionBlock(p, rec, draftGet(id))}`;
+    ${retractionBlock(p)}${cardBody(p)}${otherFixesBlock(p)}${Store.shared ? '<section class="group" id="group" aria-labelledby="group-h" hidden></section>' : ''}${decisionBlock(p, rec, draftGet(id))}`;
 
   detail.scrollTop = 0;
   const jump = target => {

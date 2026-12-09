@@ -534,6 +534,46 @@ class TwoRunTier(unittest.TestCase):
         self.assertIsNone(draft_tier({'proposed_action': 'no_change', 'edit_strength': 'none'}))
 
 
+class Retractions(unittest.TestCase):
+    def test_page_retractions_roles_and_marks(self):
+        import csv, tempfile
+        import common
+        fields = ['doi', 'title_o', 'author_o', 'journal_o', 'year_o', 'retraction_reason', 'retraction_date',
+                  'notice_dois', 'kind', 'reason_group']
+        rows = [dict(doi='10.1234/flora', title_o='F', author_o='A B', journal_o='J', year_o='2010',
+                     retraction_reason='Falsification/Fabrication of Data;', retraction_date='3/14/2019 0:00',
+                     notice_dois='10.1234/flora-notice', kind='retraction', reason_group='fabrication or manipulation'),
+                dict(doi='10.1234/tagged', title_o='T', author_o='C D', journal_o='J', year_o='2011',
+                     retraction_reason='Error in Data;', retraction_date='1/2/2020 0:00', notice_dois='',
+                     kind='retraction', reason_group='error or unreliable results'),
+                dict(doi='10.1234/bare', title_o='B', author_o='E F', journal_o='J', year_o='2012',
+                     retraction_reason='Plagiarism of Text;', retraction_date='1/2/2021 0:00', notice_dois='10.1234/n3',
+                     kind='retraction', reason_group='ethics or publication process')]
+        text = ('A.<ref>{{cite journal|doi=10.1234/tagged}}{{Retracted|doi=10.9/x}}</ref> '
+                'B.<ref>{{cite journal|doi=10.1234/bare}}</ref>\n* {{cite journal|doi=10.1234/unrelated}}\n')
+        with tempfile.TemporaryDirectory() as td:
+            path = pathlib.Path(td) / 'index.csv'
+            with path.open('w', newline='') as f:
+                w = csv.DictWriter(f, fieldnames=fields)
+                w.writeheader()
+                w.writerows(rows)
+            old = common.RETRACTIONS
+            try:
+                common.RETRACTIONS = path
+                common.retraction_index.cache_clear()
+                out = common.retractions_on_page(text, ['10.1234/FLORA'])
+            finally:
+                common.RETRACTIONS = old
+                common.retraction_index.cache_clear()
+        by = {r['doi']: r for r in out}
+        self.assertEqual([r['doi'] for r in out], ['10.1234/flora', '10.1234/bare', '10.1234/tagged'])
+        self.assertEqual((by['10.1234/flora']['role'], by['10.1234/flora']['cited_on_page']), ('flora', False))
+        self.assertTrue(by['10.1234/tagged']['marked_on_citation'])
+        self.assertFalse(by['10.1234/bare']['marked_on_citation'])
+        self.assertEqual(by['10.1234/flora']['retraction_date'], '2019-03-14')
+        self.assertIn('retraction notice: doi:10.1234/flora-notice', common.retraction_record_text(by['10.1234/flora']))
+
+
 class NoWritePaths(unittest.TestCase):
     def test_no_wikimedia_write_calls(self):
         forbidden = ['action=edit', "'action': 'edit'", 'action=wbeditentity', 'quickstatements', 'csrf']

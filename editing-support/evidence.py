@@ -16,7 +16,8 @@ import re
 import subprocess
 import urllib.parse
 
-from common import AUDIT, BOYCE, OSC, RUN, PACKETS, SEARCH, dump_json, http_get, load_json, load_packets, wikitext, wikitext_meta
+from common import (AUDIT, BOYCE, OSC, RUN, PACKETS, SEARCH, dump_json, http_get, load_json, load_packets,
+                    retraction_record_text, retractions_on_page, wikitext, wikitext_meta)
 import wikitext_render as wr
 
 CACHE = RUN / 'cache'
@@ -401,6 +402,7 @@ def build_packet(sel, packet, live):
         occurrences=occurrences,
         article_plain=article_plain,
         replication_mentions=mentions,
+        retractions=retractions_on_page(text, [packet['original_doi']] + rep_dois),
         secondary_leads=secondary_candidates(orig, rsrc),
         audit=dict(run=str(AUDIT.relative_to(SEARCH)), packet_source=str(PACKETS.relative_to(SEARCH))))
 
@@ -442,6 +444,15 @@ def render_md(pk):
         if s.get('abstract'):
             out += [f"### Abstract ({s['abstract_source']})", s['abstract']]
         return out + ['']
+    if pk.get('retractions'):
+        L += ['## Retracted papers cited on this page (Retraction Watch database, via Crossref)',
+              'Verified records. "Marked on the page" means a {{Retracted}} template on the citation or the notice DOI '
+              'on the page; it does not show whether the text still relies on the paper.']
+        for r in pk['retractions']:
+            role = 'FLoRA study of this page' if r['role'] == 'flora' else 'other source cited on the page'
+            L += [f"- {role}; marked on the page: {r['marked_on_citation']}; {r['kind']}, reason group: {r['reason_group']}",
+                  f"  {retraction_record_text(r)}"]
+        L += ['']
     L += src('ORIGINAL STUDY', pk['original']['source'], f"(FLoRA title: {pk['original']['flora_title']})")
     for r in pk['replications']:
         L += src('FLoRA-LINKED REPLICATION/REPRODUCTION', r['source'],

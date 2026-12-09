@@ -53,6 +53,15 @@ Products are written to `runs/edit-prototype-en/` (ignored by Git). The pipeline
 the full English audit (`../search/runs/english-full-gh/en`) and the review queue
 (`../search/runs/editathon-review/packets.json`) and never writes to them.
 
+Retracted papers come from the search retraction audit's lookup of every Retraction Watch
+record (`../search/runs/english-retractions-20261209/en/output/retraction_index.csv`;
+`FLORA_RETRACTIONS` selects another). Evidence packets list each retracted paper cited on
+the page, including retracted FLoRA studies, with the notice DOI, the stated reasons and
+whether the page marks the retraction. Drafters may cite the notice. Cards show the same
+list, and the site's Retractions filter finds them. A data refresh pins a new Retraction
+Watch file and reruns the retraction audit alongside the FLoRA audit (see
+[`../search/README.md`](../search/README.md#retraction-audit-english)).
+
 | Step | Script | Output (under `runs/edit-prototype-en/`) | Network |
 |---|---|---|---|
 | Screen and select articles (outcome-blind strata) | `select_pages.py` | `packet_features.csv`, `selection.json` | none |

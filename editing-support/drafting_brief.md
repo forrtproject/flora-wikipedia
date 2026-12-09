@@ -25,6 +25,14 @@ is mechanical: confirm it in the article text, and look for replications reporte
 without a DOI or through another source. Read every packet and the whole Wikipedia
 article before deciding anything, so that items do not repeat or contradict each other.
 
+Each packet also lists any paper cited on the Wikipedia page that the Retraction Watch
+database records as retracted: the retraction date, the notice DOI, the stated reasons
+and whether the page marks it (a {{Retracted}} template or the notice DOI). These
+records are verified; you may rely on them and cite the notice DOI. A retracted original
+study or replication bears directly on your item. A retracted paper that supports a
+sentence in a paragraph you code, without the Wikipedia article saying it was retracted,
+is an unsupported citation under the `fix` rule below.
+
 Use only these packets and the files they reference. Do not browse the web. Do not rely
 on memory for bibliographic facts, quotations, sample sizes or effect sizes.
 

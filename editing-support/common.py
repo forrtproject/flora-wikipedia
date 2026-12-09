@@ -3,6 +3,8 @@
 The prototype reads the frozen full English audit and its claim-review packets.
 It never writes to those namespaces, to Wikipedia, or to Wikidata.
 """
+import csv
+import functools
 import hashlib
 import json
 import os
@@ -19,6 +21,9 @@ AUDIT = pathlib.Path(os.environ.get('FLORA_AUDIT', SEARCH / 'runs/english-full-2
 WIKITEXT = AUDIT / 'cache/wikitext/en'
 PACKETS = pathlib.Path(os.environ.get('FLORA_PACKETS', SEARCH / 'runs/editathon-review-20261204/packets.json'))
 RUN = pathlib.Path(os.environ.get('FLORA_RUN', ROOT / 'runs/edit-prototype-en-20261204'))
+# Retraction Watch lookup written by the search retraction audit (search/R/11_retractions.R); absent for older runs.
+RETRACTIONS = pathlib.Path(os.environ.get('FLORA_RETRACTIONS',
+                                          SEARCH / 'runs/english-retractions-20261209/en/output/retraction_index.csv'))
 UA = 'FLoRA-Wikipedia-Edit-Prototype/0.1 (private research prototype; https://github.com/forrtproject/flora-wikipedia)'
 
 LIST_SECTIONS = {'further reading', 'references', 'selected publications', 'bibliography',
@@ -144,3 +149,65 @@ def http_get(url, params=None, host_interval=1.0, accept='application/json', ret
                 time.sleep(2 ** (attempt + 1))
                 continue
             raise
+
+
+@functools.lru_cache(maxsize=None)
+def retraction_index():
+    """Retracted DOIs (Retraction Watch via Crossref) -> record; empty when the lookup file is absent."""
+    if not RETRACTIONS.exists():
+        return {}
+    with RETRACTIONS.open(newline='', encoding='utf-8') as f:
+        return {r['doi'].lower(): r for r in csv.DictReader(f)}
+
+
+DOI_IN_TEXT = re.compile(r'10\.\d{4,9}/[^\s|}\]<>"\'\\]+')
+RETRACTED_TEMPLATE = re.compile(r'\{\{\s*(retracted|retraction)\b', re.I)
+
+
+def norm_doi(d):
+    return urllib.parse.unquote(d).lower().rstrip('.,;:)]}\'"')
+
+
+def _iso(mdy):
+    """Retraction Watch's '3/14/2019 0:00' as '2019-03-14'."""
+    m = re.match(r'(\d{1,2})/(\d{1,2})/(\d{4})', mdy or '')
+    return f'{m[3]}-{int(m[1]):02d}-{int(m[2]):02d}' if m else (mdy or '')
+
+
+def retractions_on_page(text, flora_dois=()):
+    """Retracted papers cited in a page's wikitext (and FLoRA DOIs of its cards), with whether the page marks each.
+
+    `marked_on_citation`: a {{Retracted}}-family template follows the DOI in the same reference or list line, or the
+    notice DOI occurs on the page. This is a screening signal; it does not show whether the text still relies on it."""
+    index = retraction_index()
+    if not index:
+        return []
+    flora = {d.lower() for d in flora_dois}
+    cited = {}
+    for m in DOI_IN_TEXT.finditer(text):
+        cited.setdefault(norm_doi(m.group()), []).append(m.start())
+    out = []
+    for doi in sorted(set(cited) | flora, key=lambda d: (d not in flora, d)):
+        r = index.get(doi)
+        if not r:
+            continue
+        notices = [n for n in (r.get('notice_dois') or '').split('; ') if n]
+        windows = []
+        for pos in cited.get(doi, []):
+            end = min([i for i in (text.find('</ref>', pos), text.find('\n', pos)) if i >= 0] or [len(text)])
+            windows.append(text[pos:end])
+        out.append(dict(
+            doi=doi, title=r.get('title_o') or '', authors=r.get('author_o') or '', journal=r.get('journal_o') or '',
+            year=r.get('year_o') or '', retraction_date=_iso(r.get('retraction_date')),
+            notice_dois=notices, reasons=[x.lstrip('+') for x in (r.get('retraction_reason') or '').split(';') if x],
+            reason_group=r.get('reason_group') or '', kind=r.get('kind') or '',
+            role='flora' if doi in flora else 'other', cited_on_page=doi in cited,
+            marked_on_citation=any(RETRACTED_TEMPLATE.search(w) for w in windows) or any(n in cited for n in notices)))
+    return out
+
+
+def retraction_record_text(r):
+    """Plain text of a Retraction Watch record, used as the packet's source text for the paper and its notice."""
+    return (f"Retraction Watch record: {r['title']} ({r['journal']}, {r['year']}), doi:{r['doi']}, retracted "
+            f"{r['retraction_date']}; retraction notice: {', '.join('doi:' + n for n in r['notice_dois']) or 'no DOI'}; "
+            f"reasons: {'; '.join(r['reasons'])}.")

@@ -101,6 +101,10 @@ retraction_signals <- function() {
                               "retraction_reason", "retraction_date")), first),
               notice_dois = paste(setdiff(unique(doi_r_norm), missing_notice), collapse = "; "),
               .groups = "drop")
+  # Lookup of every retracted DOI in scope, for the editing-support packets and cards.
+  write_csv(paper |> mutate(kind = if_else(is_superseded(retraction_reason), "superseded or replaced", "retraction"),
+                            reason_group = reason_group(retraction_reason)) |> rename(doi = doi_o_norm),
+            file.path(OUTPUT_DIR, "retraction_index.csv"))
 
   out <- notice |>
     left_join(per_cite, by = c("lang", "pageid", "doi_o_norm")) |>

@@ -45,5 +45,8 @@ check(status[["10.1234/list"]] == "flagged in citation only", "list-entry templa
 s <- read_json(file.path(OUTPUT_DIR, "summary.json"), simplifyVector = TRUE)
 check(s$retractions$retraction$page_paper_combinations == 4 && s$retractions$retraction_social_science$page_paper_combinations == 1,
       "summary splits kind and social science")
+idx <- read.csv(file.path(OUTPUT_DIR, "retraction_index.csv"))
+check(nrow(idx) == 5 && idx$kind[idx$doi == "10.1234/old"] == "superseded or replaced" &&
+      idx$notice_dois[idx$doi == "10.1234/none"] %in% c("", NA), "index lists every retracted DOI without placeholders")
 unlink(tmp, recursive = TRUE)
 cat("All retraction tests passed\n")

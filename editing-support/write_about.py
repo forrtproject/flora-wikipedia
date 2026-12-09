@@ -118,6 +118,10 @@ def about_md(data):
           'The Reproducibility Project: Psychology (Open Science Collaboration 2015, doi:10.1126/science.aac4716) reports '
           "only aggregate results; each study's result comes from the project's master data file (`osf.io/fgjvw`) and "
           "the replication team's own final report on OSF.", '',
+          f"Cards also list any paper cited on the page that the Retraction Watch database (published by Crossref) "
+          f"records as retracted, with the stated reasons and whether the page marks the retraction "
+          f"({sum(any(r['kind'] == 'retraction' for r in p.get('retractions', [])) for p in pages)} of {len(pages)} "
+          "articles cite one); the Retractions filter finds them.", '',
           'For each replication we also searched citing reviews and meta-analyses (by OpenAlex type and title) for '
           'mentions of the replication. Where no review covers it, suggestions stay within what primary sources support '
           '(narrowing an overstated claim, a short attributed sentence on an effect article, or no change).', '',

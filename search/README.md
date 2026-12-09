@@ -157,6 +157,10 @@ python3 scripts/pin_retractions.py --output runs/inputs/retractions-20261209.csv
 Rscript R/run_audit.R --lang=en --run=english-retractions-20261209 --input=runs/inputs/retractions-20261209.csv --discovery=inventory --inventory-from=english-full-20261204
 ```
 
+Run this with every FLoRA refresh, reusing that refresh's link inventory, so that both
+audits describe the same Wikipedia snapshot. The run also writes `retraction_index.csv`,
+the lookup of every retracted DOI that the editing-support packets and cards read.
+
 `--inventory-from` reuses the complete English DOI-link inventory of another run instead
 of crawling all 8,188 chunks again; the manifest records the source run and inventory date.
 For retraction inputs the runner adds `output/retraction_signals.csv`, one row per page and

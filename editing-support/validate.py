@@ -17,7 +17,7 @@ import unicodedata
 
 import jsonschema
 
-from common import RUN, wikitext
+from common import RUN, retraction_record_text, wikitext
 
 HERE = pathlib.Path(__file__).parent
 SCHEMA = json.loads((HERE / 'suggestion.schema.json').read_text())  # brief v6
@@ -74,6 +74,10 @@ def source_texts(pk):
         out.setdefault(r['doi'].lower(), (norm(text + '\n' + lead.get('abstract', '')), r['evidence_level']))
     for x in pk.get('extra_sources', []):  # article-cited papers and DOI look-ups
         out.setdefault(x['doi'].lower(), (norm((x.get('abstract') or '') + '\n' + (x.get('note') or '')), x['evidence_level']))
+    for r in pk.get('retractions', []):  # Retraction Watch records: citable via the notice DOI
+        text = (norm(retraction_record_text(r)), 'metadata_only')
+        for d in [r['doi'], *r['notice_dois']]:
+            out.setdefault(d.lower(), text)
     for lead in pk.get('secondary_leads', []):
         if lead.get('doi'):
             out.setdefault(lead['doi'].lower(), (norm(lead.get('abstract', '')), lead['evidence_level']))

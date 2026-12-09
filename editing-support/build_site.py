@@ -17,7 +17,7 @@ import shutil
 import subprocess
 import zipfile
 
-from common import ROOT, RUN, dump_json, load_json, load_packets
+from common import ROOT, RUN, dump_json, load_json, load_packets, retractions_on_page, wikitext
 from review_snippets import snippets as review_snippets
 from validate import check
 from write_about import about_md
@@ -395,6 +395,8 @@ def build_pages(items, assignment=None):
                 if a['sentence'] not in seen:
                     seen.add(a['sentence'])
                     pg['adjacent'].append(a)
+        flora = [d for it in pg['items'] for d in [it['original']['doi'], *(r['doi'] for r in it['replications'])]]
+        pg['retractions'] = retractions_on_page(wikitext(pg['page_id']), flora)
     return list(pages.values())
 
 
@@ -417,6 +419,9 @@ def counts(cards, pages=None):
         no_change_flagged=sum(c.get('judgement_basis') == 'replication_bears_on_claim' for c in cards),
         no_change_tier=tally(lambda c: c.get('no_change_tier', 'n/a')),
         pages_with_adjacent=sum(bool(p['adjacent']) for p in pages or []),
+        pages_citing_retracted=sum(any(r['kind'] == 'retraction' for r in p['retractions']) for p in pages or []),
+        pages_with_retracted_flora_study=sum(any(r['kind'] == 'retraction' and r['role'] == 'flora' for r in p['retractions'])
+                                             for p in pages or []),
         open_literature_tasks=sum(any(w.startswith('open-ended') for w in c['validation']['warnings']) for c in cards),
         proposed_action=tally(lambda c: c['suggestion']['proposed_action']),
         queue_recommendation=tally(lambda c: c['suggestion']['queue_recommendation']),
