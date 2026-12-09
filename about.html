@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Method &amp; coverage</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🔁%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;0,7..72,600;1,7..72,400&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="doc-page">
+<header class="top"><div class="brand"><h1>Method &amp;
+coverage <span class="wip-pill" role="note">Alpha version</span></h1>
+<p class="sub">FLoRA × English Wikipedia · alpha version</p></div>
+<nav><a href="index.html">Review cards</a><a href="guide.html">Guide</a><a href="about.html">Method &amp; coverage</a></nav></header>
+<div class="prose">
+<h2 id="overview">Overview</h2>
+<p>Build <code>fc9948675e37</code> (2026-12-09) covers <strong>445
+English Wikipedia articles</strong> and <strong>599 cited
+studies</strong> (280 articles have at least one suggested edit; 90 cite
+more than one study, assessed together). For 429 of the 599 studies the
+AI suggests changing the article, for 1 waiting for more evidence and
+for 169 no change. A wrong reference (DOI, authors, title, journal,
+volume or pages) also counts as a suggested edit: the AI found reference
+errors for 53 studies, for 21 of them where the cited text itself needs
+no change.</p>
+<p>These cards are shared for review, prepared with AI and not
+yet checked by people. The site is read-only with respect to Wikipedia
+and never provides ready-made article prose: contributors verify the
+sources and write edits in their own words (see the <a
+href="guide.html">Contributor guide</a>).</p>
+<table>
+<thead>
+<tr class="header">
+<th>Suggested action</th>
+<th>Studies</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Add context</td>
+<td>215</td>
+</tr>
+<tr class="even">
+<td>Wait for more evidence</td>
+<td>1</td>
+</tr>
+<tr class="odd">
+<td>Narrow a claim</td>
+<td>168</td>
+</tr>
+<tr class="even">
+<td>No change</td>
+<td>169</td>
+</tr>
+<tr class="odd">
+<td>Remove a citation</td>
+<td>27</td>
+</tr>
+<tr class="even">
+<td>Remove an unsupported claim</td>
+<td>6</td>
+</tr>
+<tr class="odd">
+<td>Replace a source</td>
+<td>11</td>
+</tr>
+<tr class="even">
+<td>Add a better source</td>
+<td>2</td>
+</tr>
+</tbody>
+</table>
+<h2 id="coverage-and-inputs">Coverage and inputs</h2>
+<p>Cards build on the English Wikipedia citation audit
+(<code>search/runs/english-full-20261204/en</code>, FLoRA commit
+<code>c43b6d06fe</code> of 2026-12-04). Across English Wikipedia, 571 of
+2,627 FLoRA originals in scope appeared by DOI on 963 articles (1,167
+article–study pairs). Citations without a DOI are outside the audit.</p>
+<p>This build covers <strong>445 of 963</strong> audited articles
+(batches 1–9), processed in outcome-blind batches (prose citations
+before lists and bibliographies, deterministic order independent of
+replication outcomes).</p>
+<p>Snapshots were last checked against live English Wikipedia on
+2026-12-04 (0 of 445 had changed since). Opening a card checks the live
+revision again.</p>
+<h2 id="how-cards-are-prepared">How cards are prepared</h2>
+<p>Each study was assessed once by Claude Opus 5.5 (brief v6.1). Opus
+refused 13 studies on biomedical pages under its safety rules; Gemini 4
+Neon assessed those with the same brief. Where a key editorial call
+remained open, the card flags it as a close call (282 of 599 studies). A
+fixed rule promotes no-change suggestions to judgement calls whenever a
+relevant replication bears on a claim the article states or relies on
+and is not already reported accurately—except confirming same-data
+reproductions or confirming replications of historical or example
+mentions not relied on as evidence (47 studies).</p>
+<p>For each paper, we retrieved Crossref, Europe PMC and OpenAlex
+metadata, abstracts, and legitimate free full texts (open-access copies,
+preprints and repository manuscripts). Automatic checks verify that
+every quoted passage appears verbatim in the saved text and every cited
+DOI comes from retrieved sources or the article; they cannot verify that
+the AI interpreted a paper correctly.</p>
+<p>Boyce, Mathur and Frank (2023, doi:10.1098/rsos.231240) pooled 176
+student replications from a Stanford methods course; per-study results
+come from the authors’ coded dataset (<code>osf.io/xwn9m</code>) and are
+counted only where a replication had at least 80% power for the original
+effect in the same design.</p>
+<p>The Reproducibility Project: Psychology (Open Science Collaboration
+2015, doi:10.1126/science.aac4716) reports only aggregate results; each
+study’s result comes from the project’s master data file
+(<code>osf.io/fgjvw</code>) and the replication team’s own final report
+on OSF.</p>
+<p>Cards also list any paper cited on the page that the Retraction Watch
+database (published by Crossref) records as retracted, with the stated
+reasons and whether the page marks the retraction (8 of 445 articles
+cite one); the Retractions filter finds them.</p>
+<p>For each replication we also searched citing reviews and
+meta-analyses (by OpenAlex type and title) for mentions of the
+replication. Where no review covers it, suggestions stay within what
+primary sources support (narrowing an overstated claim, a short
+attributed sentence on an effect article, or no change).</p>
+<table>
+<thead>
+<tr class="header">
+<th>Source and reading depth</th>
+<th>Count</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Original: Abstract only</td>
+<td>181</td>
+</tr>
+<tr class="even">
+<td>Original: Full text</td>
+<td>386</td>
+</tr>
+<tr class="odd">
+<td>Original: Title and details only</td>
+<td>32</td>
+</tr>
+<tr class="even">
+<td>Replication: Abstract only</td>
+<td>185</td>
+</tr>
+<tr class="odd">
+<td>Replication: Full text</td>
+<td>535</td>
+</tr>
+<tr class="even">
+<td>Replication: Title and details only</td>
+<td>24</td>
+</tr>
+</tbody>
+</table>
+<h2 id="policy-and-code">Policy and code</h2>
+<p>See the <a href="guide.html">Contributor guide</a> for Wikipedia
+policy rules (<code>WP:NOLLM</code>, <code>WP:AITALK</code>,
+<code>WP:MEATBOT</code>, <code>WP:BLP</code>, <code>WP:MEDRS</code>,
+<code>WP:COI</code>). Pipeline scripts and audit data are in the <a
+href="https://github.com/forrtproject/flora-wikipedia">forrtproject/flora-wikipedia</a>
+repository.</p>
+</div>
+</body>
+</html>
