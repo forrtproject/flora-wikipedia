@@ -24,7 +24,7 @@ def prepare(runs,out,decisions=None):
         for row in rows(run/'output/adjudication_pairs.csv'):
             key=(row['lang'],row['pageid'],row['doi_o_norm'])
             packet=grouped.setdefault(key,dict(packet_id=hashlib.sha256('|'.join(key).encode()).hexdigest()[:20],language=key[0],pageid=key[1],page_title=row['page_title'],original_doi=key[2],original_title=row['title_o'],revision_url=row['revision_url'],revision_id=row['revid'],revision_timestamp=row['revision_timestamp'],retrieved_at=row['retrieved_at'],audit_run=str(run),raw_contexts=[{k:c[k] for k in ['doi','doi_role','match_pos','section','ref_block','paragraph']} for c in contexts if c['lang']==key[0] and c['pageid']==key[1] and c['pair_doi_o']==key[2]],pairs=[]))
-            packet['pairs'].append({k:row[k] for k in ['pair_id','doi_r_norm','title_r','outcome','assessment','source']})
+            packet['pairs'].append({k:row[k] for k in ['pair_id','doi_r_norm','title_r','outcome','type','assessment','source']})
     for packet in grouped.values():
         packet['raw_contexts']=list({(c['doi'],c['match_pos'],c['doi_role']):c for c in packet['raw_contexts']}.values())
     packets=sorted(grouped.values(),key=lambda x:(x['language'],x['page_title'].casefold(),x['original_doi']))

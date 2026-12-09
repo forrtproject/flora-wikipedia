@@ -216,6 +216,7 @@ def build_items(assignment=None):
         evdir = 'evidence_ft' if str(route).endswith('_ft') else 'evidence'
         pk = load_json(RUN / evdir / cid / 'packet.json')
         draft = load_json(dpath)
+        flora_type = {q['pair_id']: q['type'] for q in p['pairs']}
         review = load_json(review_dir / f'{cid}.json')
         final = apply_review(draft, review)
         errors, warnings = check(final, pk)
@@ -232,7 +233,7 @@ def build_items(assignment=None):
             occurrences=section_levels(merge_occurrences(pk['occurrences']), pk['page'].get('outline', [])),
             original=src_view(pk['original']['source']),
             replications=[dict(**src_view(r['source']), flora_outcome=r['flora_outcome'],
-                               flora_type='reproduction' if r['flora_outcome'] in REPRODUCTION_OUTCOMES else 'replication',
+                               flora_type=flora_type[r['pair_id']],
                                doi_detected_on_page=r['doi_detected_on_page']) for r in pk['replications']],
             replications_not_fetched=pk['replications_not_fetched'],
             reviews_checked=reviews_view(pk),
@@ -251,11 +252,6 @@ def build_items(assignment=None):
     apply_text_overrides(items)
     return items, missing
 
-
-# FLoRA codes reproductions (same data re-analysed) on their own outcome scale, so the outcome gives the entry's type
-# (checked against FLoRA's `type` column, Dec 2026: no outcome code is used for both types).
-REPRODUCTION_OUTCOMES = {f'{c}, {r}' for c in ('computationally reproducible', 'computational issues', 'technical failure',
-                                               'not checked') for r in ('robust', 'robustness challenges', 'not checked')}
 
 # FLoRA outcomes that plainly confirm the original. Screening only (#9): they decide which no-change cards are
 # flagged for people, never what a card says.
