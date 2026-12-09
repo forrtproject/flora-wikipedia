@@ -11,10 +11,23 @@ sys.path.insert(0, str(ROOT))
 
 import wikitext_render as wr  # noqa: E402
 from common import RUN  # noqa: E402
-from validate import check, norm  # noqa: E402
+from validate import SCHEMA_V5_PATH, check, norm  # noqa: E402
 import select_pages  # noqa: E402
 
 HAVE_RUN = (RUN / 'selection.json').exists() and (RUN / 'evidence').exists()
+
+
+def coded_pages(sel):
+    """Selected pages the run has coded. A full run (pages in batches) codes batch by batch, so these are the batches
+    with a drafted card. Pages whose packet load_packets drops (Boyce et al. 2023 as the only replication, without a
+    well-powered student replication) are left out."""
+    from common import load_packets
+    if sel and 'batch' in sel[0]:
+        cards = json.loads((RUN / 'route_assignment.json').read_text()).get('cards', {})
+        done = {s['batch'] for s in sel if s['packet_id'] in cards}
+        sel = [s for s in sel if s['batch'] in done]
+    live = {p['packet_id'] for p in load_packets()}
+    return [s for s in sel if s['packet_id'] in live]
 
 
 class Render(unittest.TestCase):
@@ -75,7 +88,8 @@ class Render(unittest.TestCase):
 class Grounding(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.sel = json.loads((RUN / 'selection.json').read_text())['pages']
+        cls.selection = json.loads((RUN / 'selection.json').read_text())
+        cls.sel = coded_pages(cls.selection['pages'])
         # A packet whose original is abstract-only, so evidence-level overclaiming can be tested.
         cid = next(s['packet_id'] for s in cls.sel if json.loads((RUN / 'evidence' / s['packet_id'] / 'packet.json')
                    .read_text())['original']['source']['evidence_level'] == 'abstract')
@@ -99,13 +113,27 @@ class Grounding(unittest.TestCase):
             'content_points': [], 'alternatives': [], 'uncertainties': [], 'required_checks': ['Decide whether one sentence is due weight here.'],
             'confidence': 'low', 'flags': {'blp': True, 'medrs': False, 'other': ''}, 'verifications': [],
             'edit_strength': 'none'}
+        # The same draft in brief-v6 shape, which the checks below use (runs since v6 hold only v6 drafts).
+        cls.good_v5, d = cls.good, copy.deepcopy(cls.good)
+        d.pop('confidence')
+        base = v6_suggestion(reps=[('direct', 'fails', 'no', None)] * len(cls.pk['replications']))
+        for r, pr in zip(base['replications_assessed'], cls.pk['replications']):
+            r['doi'] = pr['doi']
+        d.update(brief_version='v6', article_use=base['article_use'], replications_assessed=base['replications_assessed'],
+                 no_change_basis='not_applicable', existing_acknowledgement={'status': 'no', 'note': ''})
+        cls.good = d
 
     def test_selection_has_distinct_pages_and_is_deterministic(self):
-        pages = [s['pageid'] for s in self.sel]
+        sel = self.selection['pages']
+        pages = [s['pageid'] for s in sel]
         self.assertEqual(len(pages), len(set(pages)))
-        packets = [p for p in json.loads(select_pages.PACKETS.read_text()) if p['language'] == 'en']
-        again = select_pages.select(select_pages.features(packets), len(self.sel))
-        self.assertEqual([r['packet_id'] for r in again], [s['packet_id'] for s in self.sel])
+        rows = select_pages.features([p for p in json.loads(select_pages.PACKETS.read_text()) if p['language'] == 'en'])
+        if 'batch_size' in self.selection:  # full run: every page, in batches
+            first = pages[:self.selection['first_pages']]
+            again = select_pages.select_all(rows, self.selection['batch_size'], first)
+        else:
+            again = select_pages.select(rows, len(sel))
+        self.assertEqual([r['packet_id'] for r in again], [s['packet_id'] for s in sel])
 
     def test_selection_is_outcome_blind(self):
         # Permuting outcome labels must not change which packets are chosen.
@@ -115,9 +143,11 @@ class Grounding(unittest.TestCase):
         for p in flipped:
             for q in p['pairs']:
                 q['outcome'] = swap.get(q['outcome'], q['outcome'])
-        a = select_pages.select(select_pages.features(packets), 52)
-        b = select_pages.select(select_pages.features(flipped), 52)
-        self.assertEqual([r['packet_id'] for r in a], [r['packet_id'] for r in b])
+        a, b = select_pages.features(packets), select_pages.features(flipped)
+        self.assertEqual([r['packet_id'] for r in select_pages.select(a, 52)],
+                         [r['packet_id'] for r in select_pages.select(b, 52)])
+        self.assertEqual([(r['packet_id'], r['batch']) for r in select_pages.select_all(a, 50)],
+                         [(r['packet_id'], r['batch']) for r in select_pages.select_all(b, 50)])
 
     def test_valid_minimal_draft_passes(self):
         errors, _ = check(self.good, self.pk)
@@ -208,10 +238,13 @@ class Grounding(unittest.TestCase):
 
     def test_pages_cover_every_study_and_drafts_have_no_placeholders(self):
         from build_site import build_items, build_pages
+        from common import load_packets
         items, missing = build_items()
-        self.assertEqual(missing, [])
+        packets = [p for p in load_packets() if p['language'] == 'en']
+        coded = {str(s['pageid']) for s in self.sel}
+        self.assertEqual([m for m in missing if any(p['packet_id'] == m['card_id'] and str(p['pageid']) in coded
+                                                    for p in packets)], [])
         pages = build_pages(items)
-        packets = [p for p in json.loads(select_pages.PACKETS.read_text()) if p['language'] == 'en']
         for pg in pages:
             expected = {p['packet_id'] for p in packets if str(p['pageid']) == pg['page_id']}
             self.assertEqual({i['card_id'] for i in pg['items']}, expected, pg['page']['title'])
@@ -291,10 +324,12 @@ class CardText(unittest.TestCase):
             self.skipTest('no run')
         from build_site import build_items
         items, _ = build_items()  # raises on a stale override
+        self.assertTrue(all(i['suggestion']['proposed_action'] == 'no_change' for i in items if i.get('judgement_basis')))
+        if all('brief_version' in i['suggestion'] for i in items):
+            return  # the overrides concern pre-v6 card sets; v6 cards follow the tier rule
         ids = {o['card_id'] for o in json.loads((ROOT / 'label_overrides.json').read_text())}
         flagged = {i['card_id'] for i in items if i.get('judgement_basis')}
         self.assertTrue(ids <= flagged)
-        self.assertTrue(all(i['suggestion']['proposed_action'] == 'no_change' for i in items if i.get('judgement_basis')))
 
     def test_every_shown_source_has_a_label(self):
         from build_site import build_items, item_dois, source_labels
@@ -382,15 +417,7 @@ class ValidateV6(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         Grounding.setUpClass()
-        cls.pk = Grounding.pk
-        d = copy.deepcopy(Grounding.good)
-        d.pop('confidence')
-        base = v6_suggestion(reps=[('direct', 'fails', 'no', None)] * len(cls.pk['replications']))
-        for r, pr in zip(base['replications_assessed'], cls.pk['replications']):
-            r['doi'] = pr['doi']
-        d.update(brief_version='v6', article_use=base['article_use'], replications_assessed=base['replications_assessed'],
-                 no_change_basis='not_applicable', existing_acknowledgement={'status': 'no', 'note': ''})
-        cls.good = d
+        cls.pk, cls.good = Grounding.pk, Grounding.good
 
     def test_valid_v6_draft_passes(self):
         errors, _ = check(self.good, self.pk)
@@ -407,8 +434,9 @@ class ValidateV6(unittest.TestCase):
         d['close_call'] = {'flagged': True, 'call': 'Whether the replication qualifies the claim is a close call.'}
         self.assertEqual(check(d, self.pk)[0], [])
 
+    @unittest.skipUnless(SCHEMA_V5_PATH.exists(), 'run holds no pre-v6 drafts')
     def test_v5_shape_without_version_uses_v5_schema(self):
-        errors, _ = check(Grounding.good, self.pk)
+        errors, _ = check(Grounding.good_v5, self.pk)
         self.assertEqual(errors, [])
 
     def test_page_quote_required_when_on_page(self):
