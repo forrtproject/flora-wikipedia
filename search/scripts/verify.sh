@@ -13,7 +13,9 @@ python3 -m py_compile scripts/build_review.py tests/retry_server.py
 python3 -m unittest discover -s tests -p test_adjudication.py > runs/verification/adjudication-tests.log 2>&1
 python3 -m unittest discover -s tests -p test_wikidata.py > runs/verification/wikidata-tests.log 2>&1
 Rscript tests/test_citation_format.R > runs/verification/citation-format-tests.log 2>&1
-python3 -m py_compile scripts/prepare_adjudication.py scripts/reconcile_wikidata.py
+Rscript tests/test_retractions.R > runs/verification/retraction-tests.log 2>&1
+python3 -m unittest discover -s tests -p test_retractions.py > runs/verification/retraction-pin-tests.log 2>&1
+python3 -m py_compile scripts/prepare_adjudication.py scripts/reconcile_wikidata.py scripts/pin_retractions.py
 git diff --check
 git diff --quiet -- data cache output/audit_long.parquet output/citation_contexts.csv output/citation_contexts.parquet output/flora_wikipedia_audit.csv output/flora_wikipedia_audit.parquet output/per_original_summary.csv output/recommendations.csv web/doi-screen/data.json
 python3 - <<'PY'
@@ -36,6 +38,7 @@ record = {
         'R scripts parsed, Python scripts compiled, and git diff --check passed.',
         'Three review-ledger tests passed: dropped evidence preserved, decision reasons and large-project study matching enforced, retired generator rejected.',
         'Institutional and missing author names format without NA.',
+        'Retraction Watch conversion (scope, reinstatement, missing notices) and retraction-signal classifier tests passed.',
         'Archived data, caches, audit tables, contexts, and web/doi-screen/data.json unchanged.',
     ],
     'remaining_limits': [

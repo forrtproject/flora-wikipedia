@@ -20,8 +20,11 @@ examples <- long |>
     function(x) URLencode(gsub(" ", "_", x), reserved = TRUE), character(1))),
     revision_url = if_else(!is.na(revid), paste0("https://", lang,
       ".wikipedia.org/w/index.php?oldid=", revid), NA_character_),
-    assessment = if_else(r_also_cited, "Both DOI strings detected; inspect relevance",
-      "Replication DOI not detected; acknowledgement remains unaudited"),
+    assessment = case_when(
+      type == "retraction" & r_also_cited ~ "Retraction notice DOI detected; see retraction_signals.csv",
+      type == "retraction" ~ "Retraction notice DOI not detected; see retraction_signals.csv",
+      r_also_cited ~ "Both DOI strings detected; inspect relevance",
+      TRUE ~ "Replication DOI not detected; acknowledgement remains unaudited"),
     review_prompt = if (LANG == "es")
       "Revisar el contexto completo, referencias sin DOI, revisiones y fuentes secundarias. La ausencia del DOI no demuestra falta de reconocimiento."
       else "Review full context, DOI-free references, revisions, and secondary sources. DOI absence does not establish lack of acknowledgement.")

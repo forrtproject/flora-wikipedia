@@ -52,6 +52,12 @@ ignores replication evidence: articles can cite reviews or DOI-free sources, and
 can sit in a bibliography without supporting any claim. Deciding that requires reading
 the article, which is what the review cards do.
 
+The same audit also runs on retracted papers from the Retraction Watch database. Of 508
+English page–paper combinations citing a retracted paper (December 2026), 464 mark the
+retraction in the prose or on the citation; 43 show no retraction signal. Whether the
+marked articles still rely on the retracted finding is not yet reviewed, and the review
+cards do not cover retractions.
+
 See [`search/README.md`](search/README.md) for setup, commands, outputs and limitations.
 
 ## Repository layout

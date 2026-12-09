@@ -9,12 +9,13 @@ main <- function() {
     if (length(x) > 1L) stop("Duplicate option: ", name)
     if (length(x)) sub(paste0("^--", name, "="), "", x) else default
   }
-  known <- grepl("^--(lang|run|sample|input|discovery)=", args) | args %in% c("--offline", "--legacy", "--help")
+  known <- grepl("^--(lang|run|sample|input|discovery|inventory-from)=", args) | args %in% c("--offline", "--legacy", "--help")
   if (any(!known)) stop("Unknown option: ", paste(args[!known], collapse = " "))
   if ("--help" %in% args) {
-    cat("Rscript R/run_audit.R --lang=en|es --run=NAME [--sample=N] [--input=CSV] [--discovery=per-doi|inventory] [--offline] [--legacy]\n",
+    cat("Rscript R/run_audit.R --lang=en|es --run=NAME [--sample=N] [--input=CSV] [--discovery=per-doi|inventory] [--inventory-from=RUN] [--offline] [--legacy]\n",
         "Default full scope; sample selects top N originals by archived English page count.\n",
-        "--legacy copies archived English discovery/cache, with the original query limitations.\n")
+        "--legacy copies archived English discovery/cache, with the original query limitations.\n",
+        "--inventory-from reuses another run's complete resolver inventory for the same edition.\n")
     quit(status = 0)
   }
   lang <- option("lang", "en"); run <- option("run", "audit")
@@ -27,6 +28,9 @@ main <- function() {
   legacy <- "--legacy" %in% args
   if (legacy && discovery != "per-doi") stop("Legacy import requires per-doi discovery")
   if (legacy && lang != "en") stop("Legacy import is English only")
+  inventory_from <- option("inventory-from", "")
+  if (nzchar(inventory_from) && discovery != "inventory") stop("--inventory-from requires --discovery=inventory")
+  if (nzchar(inventory_from) && !grepl("^[A-Za-z0-9_-]+$", inventory_from)) stop("Invalid --inventory-from run name")
   run_dir <- file.path(root, "runs", run, lang)
   Sys.setenv(FLORA_PROJECT_ROOT = root, FLORA_LANG = lang, FLORA_RUN_DIR = run_dir,
              FLORA_OFFLINE = if ("--offline" %in% args) "1" else "0")
@@ -108,6 +112,11 @@ main <- function() {
   source(file.path(root, "R/03_wikitext.R"), local = TRUE)
   source(file.path(root, "R/05_audit.R"), local = TRUE)
   if (discovery == "inventory") source(file.path(root, "R/02_inventory.R"), local = TRUE)
+  if (nzchar(inventory_from)) {
+    seeded <- seed_inventory(file.path(root, "runs", inventory_from, lang))
+    manifest$inventory_from <- c(list(run = inventory_from), seeded)
+    write_json(manifest, manifest_path, auto_unbox = TRUE, pretty = TRUE)
+  }
   hits_path <- file.path(DATA_DIR, paste0("exturlusage_", lang, ".parquet"))
   if (OFFLINE) {
     if (!file_exists(hits_path)) stop("Offline discovery cache missing")
@@ -124,6 +133,7 @@ main <- function() {
   contexts <- build_contexts()
   source(file.path(root, "R/06_analysis.R"), local = TRUE)
   source(file.path(root, "R/10_review.R"), local = TRUE)
+  if (nrow(flora) && all(flora$type == "retraction")) source(file.path(root, "R/11_retractions.R"), local = TRUE)
   manifest$status <- "complete"
   manifest$elapsed_seconds <- as.numeric(difftime(Sys.time(), start, units = "secs"))
   manifest$completed_at <- format(Sys.time(), tz = "UTC", usetz = TRUE)

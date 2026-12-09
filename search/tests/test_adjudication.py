@@ -24,7 +24,7 @@ class QueueTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as td:
    run=pathlib.Path(td)/'run'; (run/'output').mkdir(parents=True)
    (run/'output/manifest.json').write_text('{"status":"complete"}')
-   fields=['lang','pageid','doi_o_norm','page_title','title_o','revision_url','revid','revision_timestamp','retrieved_at','pair_id','doi_r_norm','title_r','outcome','assessment','source']
+   fields=['lang','pageid','doi_o_norm','page_title','title_o','revision_url','revid','revision_timestamp','retrieved_at','pair_id','doi_r_norm','title_r','outcome','type','assessment','source']
    r={k:'' for k in fields};r.update(lang='es',pageid='1',doi_o_norm='10.1/a',page_title='Ejemplo',source='SCORE')
    q.write(run/'output/adjudication_pairs.csv',[r],fields)
    out=pathlib.Path(td)/'review';p=q.prepare([run],out)[0];d=p['review'];d.update(queue_decision='retain',reason='Relevant current claim')

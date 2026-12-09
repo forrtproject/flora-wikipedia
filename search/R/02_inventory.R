@@ -59,6 +59,25 @@ match_inventory <- function(inventory, dois, lang = LANG) {
     queried_at = format(Sys.time(), tz = "UTC", usetz = TRUE))
   bind_rows(hits, zero)
 }
+# Reuse a complete inventory from another run of the same edition instead of re-crawling it.
+seed_inventory <- function(source_run_dir, lang = LANG) {
+  src_state <- file.path(source_run_dir, "cache/resolver_inventory/state.json")
+  src_table <- file.path(source_run_dir, "data/resolver_inventory.parquet")
+  if (!file_exists(src_state) || !file_exists(src_table)) stop("Source run has no resolver inventory: ", source_run_dir)
+  state <- read_json(src_state, simplifyVector = TRUE)
+  if (!isTRUE(state$complete) || state$lang != lang) stop("Source inventory is incomplete or from another edition")
+  dest_state <- file.path(CACHE_DIR, "resolver_inventory/state.json")
+  dest_table <- file.path(DATA_DIR, "resolver_inventory.parquet")
+  if (file_exists(dest_table)) {
+    if (unname(tools::md5sum(dest_table)) != unname(tools::md5sum(src_table))) stop("Run already holds a different inventory")
+  } else {
+    dir_create(dirname(dest_state))
+    file_copy(src_state, dest_state)
+    file_copy(src_table, dest_table)
+  }
+  list(inventory_updated_at = state$updated_at, chunks = state$chunks,
+       inventory_md5 = unname(tools::md5sum(src_table)))
+}
 run_inventory <- function(dois, lang = LANG, out_path) {
   inventory_path <- file.path(DATA_DIR, "resolver_inventory.parquet")
   if (file_exists(inventory_path)) {

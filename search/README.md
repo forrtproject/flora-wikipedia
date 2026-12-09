@@ -141,6 +141,56 @@ derivation time, not a DOI query; use `resolver_inventory/state.json` and chunk
 timestamps for the discovery interval. The five principal audit products are the
 deterministic replay contract.
 
+## Retraction audit (English)
+
+FLoRA lists replications and reproductions only, so the audit also runs on retracted
+papers from the [Retraction Watch database](https://gitlab.com/crossref/retraction-watch-data)
+(published openly by Crossref). `scripts/pin_retractions.py` pins the CSV at an immutable
+commit and converts it to the audit's pair format: the retracted paper takes the
+original's place and its retraction notice the replication's. Only records whose nature
+is "Retraction" are kept; corrections, expressions of concern and reinstated papers are
+excluded. A missing notice DOI (1,305 of 62,946 pairs) gets an unregistered `10.0000/…`
+placeholder so the paper is still found; it never counts as a co-cited notice.
+
+```sh
+python3 scripts/pin_retractions.py --output runs/inputs/retractions-20261209.csv
+Rscript R/run_audit.R --lang=en --run=english-retractions-20261209 --input=runs/inputs/retractions-20261209.csv --discovery=inventory --inventory-from=english-full-20261204
+```
+
+`--inventory-from` reuses the complete English DOI-link inventory of another run instead
+of crawling all 8,188 chunks again; the manifest records the source run and inventory date.
+For retraction inputs the runner adds `output/retraction_signals.csv`, one row per page and
+retracted paper, and a `retractions` block in `summary.json`. Each row records three
+signals and a combined status:
+
+| Status | Rule |
+|---|---|
+| `'retract' in paragraph or section heading` | the word occurs in the paragraph's prose (references removed) or its section heading |
+| `flagged in citation only` | a `{{Retracted}}`-family template on the citation, or the notice DOI elsewhere on the page, but no prose mention |
+| `'retract' elsewhere on page` | prose mention away from the citation only |
+| `no retraction signal detected` | none of the above |
+
+Rows are also split by `kind`: withdrawals of out-of-date versions and retract-and-replace
+notices (mostly superseded Cochrane reviews) are `superseded or replaced`, which does not
+discredit the finding; everything else is `retraction`. `social_science` marks Retraction
+Watch's `(SOC)` subjects, the field closest to FLoRA.
+
+**Results** (Retraction Watch commit `3617c5e`, 8 December 2026: 62,936 retracted DOIs;
+English link inventory of 4 December 2026; wikitext retrieved 9 December 2026):
+
+| | Page–paper combinations | Papers | Pages | Prose or heading | Citation flag only | Elsewhere on page | No signal |
+|---|---|---|---|---|---|---|---|
+| Retractions | 508 | 399 | 332 | 318 | 146 | 1 | 43 |
+| … social sciences | 61 | 48 | 53 | 41 | 19 | 0 | 1 |
+| Superseded or replaced | 49 | 33 | 45 | 0 | 20 | 3 | 26 |
+
+Most cited retractions are visibly marked, chiefly because the `{{Retracted}}` template
+links the notice DOI (433 of 557 combinations carry it). The signals do not show whether
+the article still relies on the retracted finding: a citation flagged only by a template
+can still support a claim in the article's own voice, and a paragraph's "retract" can
+refer to a different paper. Both need reading, as with the replication audit. The 146
+"citation flag only" retractions are the closest analogue to the replication review cards.
+
 ## Review queue and Wikidata sample
 
 ```sh
