@@ -39,6 +39,7 @@ def load_json(path, default=None):
 
 
 BOYCE = '10.1098/rsos.231240'  # Boyce, Mathur & Frank 2023: 176 pooled student replications
+OSC = '10.1126/science.aac4716'  # Open Science Collaboration 2015, Reproducibility Project: Psychology
 BOYCE_POWER = RUN / 'cache' / 'boyce_osf' / 'power.json'  # written by boyce_power.py
 
 

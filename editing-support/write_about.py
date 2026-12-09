@@ -115,6 +115,9 @@ def about_md(data):
           'Boyce, Mathur and Frank (2023, doi:10.1098/rsos.231240) pooled 176 student replications from a Stanford '
           "methods course; per-study results come from the authors' coded dataset (`osf.io/xwn9m`) and are counted only "
           'where a replication had at least 80% power for the original effect in the same design.', '',
+          'The Reproducibility Project: Psychology (Open Science Collaboration 2015, doi:10.1126/science.aac4716) reports '
+          "only aggregate results; each study's result comes from the project's master data file (`osf.io/fgjvw`) and "
+          "the replication team's own final report on OSF.", '',
           'For each replication we also searched citing reviews and meta-analyses (by OpenAlex type and title) for '
           'mentions of the replication. Where no review covers it, suggestions stay within what primary sources support '
           '(narrowing an overstated claim, a short attributed sentence on an effect article, or no change).', '',

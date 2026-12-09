@@ -65,6 +65,18 @@ class Render(unittest.TestCase):
         self.assertGreater(p, 0.8)
         self.assertIsNone(power({'target_raw_stat': 'NA', 'target_N': '308', 'replication_N': '68'})[0])
 
+    def test_osc_report_pick_prefers_final_post_data_report(self):
+        # RP:P projects hold pre-data reports, materials and revisions beside the final report (Heine 2008, Landau 2008)
+        from osc_rpp import pick_report
+        f = lambda path, mod='': dict(name=path.rsplit('/', 1)[-1], path=path, modified=mod, download='')
+        files = [f('/SJHeine ReplicationReport, pre-data collection.docx'), f('/SJHeine ReplicationReport, after review.docx'),
+                 f('[Materials]/stimuli.docx'), f('[Data]/data.csv')]
+        self.assertEqual(pick_report(files)['path'], '/SJHeine ReplicationReport, after review.docx')
+        files = [f('/report revised May 4 2015.docx', '2015'), f('/report revised Dec 4 2019.docx', '2019')]
+        self.assertEqual(pick_report(files)['path'], '/report revised Dec 4 2019.docx')
+        self.assertEqual(pick_report([f('[Final Report]/Chandler_final.docx')])['path'], '[Final Report]/Chandler_final.docx')
+        self.assertIsNone(pick_report([f('[Materials]/questionnaire.pdf')]))
+
     def test_stray_less_than_keeps_following_text(self):
         # A "<" in a formula or in prose once swallowed everything up to the next ">", sections away.
         wt = ('Output <math>H_1</math> if <math>p < \\alpha</math>.\n\n== History ==\nKept text.'
