@@ -302,10 +302,8 @@ function sectionLabel(o, page, link = true) {
   return `${sub ? 'subsection' : 'section'} ${named}${sub && o.section_parent ? ` of “${esc(plain(o.section_parent))}”` : ''}`;
 }
 const origin = (kind, text) => `<p class="origin origin-${kind}"><span>${text}</span></p>`;
-// What each FLoRA-linked paper is, as the AI coded it after reading it: FLoRA lists reanalyses and reproductions
-// beside replications, and a card should not call them all "Replication".
-const REPL_KIND = {reproduction: 'Reproduction', reanalysis: 'Reanalysis', other: 'Linked study'};
-const replKind = (it, r) => REPL_KIND[it.suggestion.replications_assessed?.find(a => (a.doi || '').toLowerCase() === r.doi.toLowerCase())?.method] || 'Replication';
+// FLoRA lists reproductions (the original data re-analysed) beside replications (new data).
+const replKind = (it, r) => r.flora_type === 'reproduction' ? 'Reproduction' : 'Replication';
 const roleOf = (it, doi) => {
   if (doi.toLowerCase() === it.original.doi.toLowerCase()) return 'original';
   const r = it.replications.find(x => x.doi.toLowerCase() === doi.toLowerCase());
