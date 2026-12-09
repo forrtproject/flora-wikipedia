@@ -800,6 +800,8 @@ function show(id, focus) {
   };
   document.getElementById('l-check').onclick = checkLive;
   paintGroup(p);
+  // Fetch the latest claims for the opened card; whoever is reviewing it then shows in the banner, not as a pop-up.
+  if (Store.shared) Store.refresh().then(() => { if (ACTIVE === id) { PAINTED = null; paintGroup(p); } });
   renderList();
   if (focus) document.getElementById('card-title').focus({preventScroll: true});
   checkLive();
@@ -814,16 +816,66 @@ function openMine(focusId) {
   const m = document.getElementById('mine-menu');
   setTimeout(() => { m.open = true; document.getElementById(focusId || 'sid-id')?.focus(); }, 0);
 }
+// Others' claims this reader has already seen, as `page_id:public_id`. A claim that appears while its card is
+// open pops up once; claims already there when a card opens show in the card's banner instead.
+const SEEN_CLAIMS = new Set();
+let PAINTED = null;
+const cardOpen = () => !!ACTIVE && document.getElementById('layout').classList.contains('has-card');
+// A small modal; resolves with the value of the button pressed ('' for Escape).
+function claimDialog(title, html, buttons) {
+  const d = document.getElementById('claim-alert'), row = document.getElementById('claim-alert-actions');
+  document.getElementById('claim-alert-title').textContent = title;
+  document.getElementById('claim-alert-text').innerHTML = html;
+  row.innerHTML = buttons.map(([v, label, primary]) => `<button type="button" value="${v}"${primary ? ' class="primary"' : ''}>${label}</button>`).join('');
+  return new Promise(res => {
+    row.querySelectorAll('button').forEach(b => { b.onclick = () => d.close(b.value); });
+    d.returnValue = '';
+    d.onclose = () => res(d.returnValue);
+    d.showModal();
+    row.querySelector('.primary')?.focus();
+  });
+}
+// Initials for running text: "AA", "AA and BB", "AA, BB and CC".
+const nameList = rows => { const n = [...new Set(rows.map(r => r.initials))]; return n.length < 2 ? n.join('') : n.slice(0, -1).join(', ') + ' and ' + n.at(-1); };
+const anyDialogOpen = () => !!document.querySelector('dialog[open]');
+const backToList = () => document.getElementById('back')?.click();
 function paintGroup(p) {
   if (!Store.shared || ACTIVE !== p.page_id) return;
   const g = groupState(p), bar = document.getElementById('claimbar'), sec = document.getElementById('group');
   if (!bar || !sec) return;
   const others = g.claims.filter(c => c.public_id !== g.mine);
   bar.innerHTML = `<button type="button" id="claim" aria-pressed="${g.claimedByMe}" class="${g.claimedByMe ? 'on' : ''}">${g.claimedByMe ? '✓ Reviewing' : 'I’m reviewing this'}</button>`
-    + (others.length ? ` <span class="small">${esc(names(others))} reviewing (${esc(ago(others[0].started_at))})</span>` : '')
+    + (others.length ? ` <span class="claim-warn" role="status">${esc(nameList(others))} ${others.length > 1 ? 'are' : 'is'} reviewing this (started ${esc(ago(others[0].started_at))})</span>` : '')
     + stateBadge(g);
+  // Tell the reader about anyone who started reviewing while this card was open.
+  const key = c => p.page_id + ':' + c.public_id, firstPaint = PAINTED !== p.page_id;
+  const fresh = others.filter(c => !SEEN_CLAIMS.has(key(c)));
+  PAINTED = p.page_id;
+  if (fresh.length && (firstPaint || !cardOpen())) fresh.forEach(c => SEEN_CLAIMS.add(key(c)));
+  else if (fresh.length && !anyDialogOpen()) {
+    fresh.forEach(c => SEEN_CLAIMS.add(key(c)));
+    const who = esc(nameList(fresh));
+    claimDialog(`${nameList(fresh)} started reviewing this article`,
+      `<p><strong>${who}</strong> just marked “${esc(p.page.title)}” as under review${g.claimedByMe ? ', although you are reviewing it too' : ''}.</p>
+       <p>To avoid doing the same work twice, agree with ${who} who carries on, or pick another article.</p>`,
+      [['list', 'Pick another article'], ['ok', 'OK', true]]).then(v => { if (v === 'list') backToList(); });
+  }
   document.getElementById('claim').onclick = async () => {
     if (!Store.me()) return openMine();
+    if (!g.claimedByMe) {
+      // Check the latest claims before taking the article, and warn if someone else has it.
+      await Store.refresh();
+      const now = groupState(p).claims.filter(c => c.public_id !== g.mine);
+      now.forEach(c => SEEN_CLAIMS.add(key(c)));
+      if (now.length) {
+        const who = esc(nameList(now));
+        const v = await claimDialog(`${nameList(now)} ${now.length > 1 ? 'are' : 'is'} already reviewing this`,
+          `<p><strong>${who}</strong> marked “${esc(p.page.title)}” as under review ${esc(ago(now[0].started_at))}.</p>
+           <p>To avoid doing the same work twice, pick another article or check with ${who} first.</p>`,
+          [['claim', 'Review it anyway'], ['list', 'Pick another article', true]]);
+        if (v !== 'claim') { renderAll(); if (v === 'list') backToList(); return; }
+      }
+    }
     const r = await Store.claim(p.page_id, !g.claimedByMe);
     if (!r.ok) bar.insertAdjacentHTML('beforeend', ` <span class="small warntext">${esc(r.error)}</span>`);
     await Store.refresh(); renderAll();
@@ -1196,7 +1248,11 @@ async function init() {
   if (Store.shared) {
     paintIdentity();
     Store.refresh().then(() => Store.me() && Store.flush()).then(() => Store.refresh()).then(renderAll);
-    setInterval(() => { if (document.visibilityState === 'visible') Store.refresh().then(renderAll); }, 60000);
+    // Check for new claims every 10 s while a card is open, every minute otherwise; redraw only on changes.
+    const poll = async () => { const v = Store.version(); await Store.refresh(); if (Store.version() !== v) renderAll(); };
+    let tick = 0;
+    setInterval(() => { tick++; if (document.visibilityState === 'visible' && (cardOpen() || tick % 6 === 0)) poll(); }, 10000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') poll(); });
   }
   if (!PAGES.some(pageRepl)) ONLY_REPL = false;
   const h = location.hash.slice(1);

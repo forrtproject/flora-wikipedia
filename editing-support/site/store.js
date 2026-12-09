@@ -17,7 +17,7 @@ const Store = (() => {
   const set = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* not stored */ } };
   const getJSON = (k, d) => { try { return JSON.parse(get(k)) ?? d; } catch { return d; } };
 
-  let board = {reviews: [], claims: []}, online = null, lastError = '';
+  let board = {reviews: [], claims: []}, boardJSON = '', version = 0, online = null, lastError = '';
 
   async function rpc(name, args = {}) {
     if (demo) return Demo.call(name, args);
@@ -54,7 +54,7 @@ const Store = (() => {
   async function refresh() {
     if (!shared) return false;
     const r = await attempt(() => rpc('board'));
-    if (r.ok) board = r.v;
+    if (r.ok) { const j = JSON.stringify(r.v); if (j !== boardJSON) { board = r.v; boardJSON = j; version++; } }
     return r.ok;
   }
   // Send a page's saved record. Sends for a page run one at a time across all tabs of this site (Web Locks;
@@ -144,7 +144,7 @@ const Store = (() => {
   const forPage = id => ({reviews: board.reviews.filter(r => r.page_id === id), claims: board.claims.filter(c => c.page_id === id)});
 
   return {shared, demo, prefix: PFX, meKey: ME_KEY, ns, nsFor, me, signIn, register, signOut, refresh, push, queue, flush, pending, mine, claim, forPage,
-    remove, flag, localFlags, status: () => ({online, lastError})};
+    remove, flag, localFlags, version: () => version, status: () => ({online, lastError})};
 })();
 
 // A pretend backend for ?store=demo. Mirrors the rules in supabase/schema.sql closely enough to try the flow.
@@ -226,6 +226,6 @@ const Demo = (() => {
   };
   return {
     init(pages) { db = load(); if (!db) seed(pages); },
-    async call(name, args) { await new Promise(r => setTimeout(r, 80)); return JSON.parse(JSON.stringify(fns[name](args))); },
+    async call(name, args) { await new Promise(r => setTimeout(r, 80)); db = load() || db; return JSON.parse(JSON.stringify(fns[name](args))); },
   };
 })();

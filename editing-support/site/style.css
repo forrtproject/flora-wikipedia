@@ -161,6 +161,9 @@ details { margin: .35rem 0; } summary { cursor: pointer; color: var(--accent); f
 .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem 1rem; flex-wrap: wrap; }
 .detail h2#card-title { font-family: var(--serif); font-weight: 500; font-size: 1.75rem; letter-spacing: -.015em; line-height: 1.15; margin: 0; }
 .claimbar { display: flex; flex-wrap: wrap; gap: .35rem .6rem; align-items: center; }
+.claim-warn { background: var(--warn-soft); color: var(--warn); border: 1px solid #eccf99; border-radius: 8px; padding: .2rem .55rem; font-size: .86rem; font-weight: 600; }
+.claim-alert { max-width: min(460px, calc(100vw - 2rem)); }
+.claim-alert .modal-box h2 { font-size: 1.3rem; }
 .claimbar button { font-size: .82rem; padding: .22rem .7rem; min-height: 28px; }
 .claimbar button.on { background: #ece6f7; border-color: #b9a6dd; color: #4d2f86; font-weight: 600; }
 .card-meta { display: flex; flex-wrap: wrap; gap: .3rem .8rem; align-items: baseline; margin: .35rem 0 .65rem; padding-bottom: .55rem; border-bottom: 1px solid var(--line); font-size: .88rem; }
