@@ -122,6 +122,9 @@ def about_md(data):
           f"records as retracted, with the stated reasons and whether the page marks the retraction "
           f"({sum(any(r['kind'] == 'retraction' for r in p.get('retractions', [])) for p in pages)} of {len(pages)} "
           "articles cite one); the Retractions filter finds them.", '',
+          f"Cards of protected articles say so ({sum(bool(p.get('protection')) for p in pages)} of {len(pages)} "
+          "articles when the site was built): new accounts cannot edit them directly and propose changes on the talk "
+          "page instead, or, under pending changes, their edits wait for review.", '',
           'For each replication we also searched citing reviews and meta-analyses (by OpenAlex type and title) for '
           'mentions of the replication. Where no review covers it, suggestions stay within what primary sources support '
           '(narrowing an overstated claim, a short attributed sentence on an effect article, or no change).', '',

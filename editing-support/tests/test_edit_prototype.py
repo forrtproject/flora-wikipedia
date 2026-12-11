@@ -534,6 +534,34 @@ class TwoRunTier(unittest.TestCase):
         self.assertIsNone(draft_tier({'proposed_action': 'no_change', 'edit_strength': 'none'}))
 
 
+class Protection(unittest.TestCase):
+    def test_only_protected_pages_and_cache_fallback(self):
+        import tempfile
+        import build_site
+        pages = [dict(pageid=1, title='Open', protection=[]),
+                 dict(pageid=2, title='Semi', protection=[dict(type='edit', level='autoconfirmed', expiry='infinity'),
+                                                          dict(type='move', level='sysop', expiry='infinity')]),
+                 dict(pageid=3, title='Moved only', protection=[dict(type='move', level='sysop', expiry='infinity')]),
+                 dict(pageid=4, title='PC', protection=[], flagged=dict(protection_level='autoconfirmed',
+                                                                         protection_expiry='2027-01-01T00:00:00Z'))]
+        ok = lambda params: {'query': {'pages': pages}}
+
+        def down(params):
+            raise RuntimeError('offline')
+        with tempfile.TemporaryDirectory() as td:
+            old = build_site.PROTECTION_CACHE
+            build_site.PROTECTION_CACHE = pathlib.Path(td) / 'protection.json'
+            try:
+                live = build_site.page_protection(['1', '2', '3', '4'], fetch=ok)
+                cached = build_site.page_protection(['1', '2', '3', '4'], fetch=down)
+            finally:
+                build_site.PROTECTION_CACHE = old
+        self.assertEqual(sorted(live), ['2', '4'])
+        self.assertEqual((live['2']['kind'], live['2']['level']), ('edit', 'autoconfirmed'))
+        self.assertEqual((live['4']['kind'], live['4']['expiry']), ('pending_changes', '2027-01-01T00:00:00Z'))
+        self.assertEqual(cached, live)
+
+
 class Retractions(unittest.TestCase):
     def test_page_retractions_roles_and_marks(self):
         import csv, tempfile

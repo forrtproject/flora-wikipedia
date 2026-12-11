@@ -152,6 +152,27 @@ function retractionBlock(p) {
     <p class="small">From the <a href="https://gitlab.com/crossref/retraction-watch-data" target="_blank" rel="noopener">Retraction Watch database</a>. Hover a reason for the full list. A mark on the page does not mean the text no longer relies on the paper; check the sentences it supports.</p></section>`;
 }
 
+// ---------- page protection (only protected pages carry p.protection) ----------
+const PROTECTION = {
+  autoconfirmed: ['Semi-protected', 'Only accounts at least 4 days old with 10 edits can edit it directly. Organisers can ask for the <a href="https://en.wikipedia.org/wiki/Wikipedia:Requests_for_permissions/Confirmed" target="_blank" rel="noopener">confirmed right</a> for new participants.'],
+  extendedconfirmed: ['Extended-confirmed protected', 'Only accounts at least 30 days old with 500 edits can edit it directly.'],
+  templateeditor: ['Template-protected', 'Only template editors and administrators can edit it directly.'],
+  sysop: ['Fully protected', 'Only administrators can edit it directly.']
+};
+const protectionLabel = p => !p.protection ? '' : p.protection.kind === 'pending_changes' ? 'Pending changes'
+  : (PROTECTION[p.protection.level] || [`Protected (${p.protection.level})`])[0];
+function protectionNote(p) {
+  const pr = p.protection;
+  if (!pr) return '';
+  const until = pr.expiry && pr.expiry !== 'infinity' ? ` until ${esc(pr.expiry.slice(0, 10))}` : '';
+  const checked = ` <span class="small">(checked ${esc(pr.checked_at.slice(0, 10))})</span>`;
+  if (pr.kind === 'pending_changes')
+    return `<p class="care-note"><strong>Pending changes${until}:</strong> edits by new accounts are saved but shown to readers only after a reviewer accepts them (<a href="https://en.wikipedia.org/wiki/Wikipedia:Pending_changes" target="_blank" rel="noopener">WP:PC</a>).${checked}</p>`;
+  const [label, who] = PROTECTION[pr.level] || [`Protected (${esc(pr.level)})`, 'Not every account can edit it directly.'];
+  const talk = 'https://en.wikipedia.org/wiki/Talk:' + encodeURIComponent(p.page.title.replace(/ /g, '_'));
+  return `<p class="care-note"><strong>${label}${until}:</strong> ${who} Otherwise, propose the change on the <a href="${talk}" target="_blank" rel="noopener">talk page</a> with an <a href="https://en.wikipedia.org/wiki/Wikipedia:Edit_requests" target="_blank" rel="noopener">edit request</a>.${checked}</p>`;
+}
+
 // ---------- list, triage controls and filters ----------
 const SEGMENTS = [
   ['all', 'All', () => true],
@@ -166,7 +187,7 @@ const FACETS = [
     return [GROUP[g.state], g.claims.length && g.state !== 'under_review' && GROUP.under_review].filter(Boolean); }, true, Object.values(GROUP)]] : []),
   ['access', 'Paper access', p => needsLibrary(p) ? 'Some need library access' : 'All free to read', true],
   ['care', 'Extra care', p => [flags(p).blp && 'Living person (BLP)', flags(p).medrs && 'Health / medical (MEDRS)',
-    p.live_check.changed_since_frozen && 'Article edited since'].filter(Boolean), true],
+    p.live_check.changed_since_frozen && 'Article edited since', p.protection && 'Protected article'].filter(Boolean), true],
   ['retraction', 'Retractions', retractionFacet, true, RETRACTION_VALUES],
   ['scope', 'Article type', p => SCOPE[p.items[0].suggestion.article_scope] || p.items[0].suggestion.article_scope, true],
   ['many', 'Publications on page', p => p.items.length > 1 ? 'Several' : 'One', false],
@@ -255,6 +276,7 @@ function renderList() {
       ${fl.blp ? '<span class="badge care">Living person</span>' : ''}${fl.medrs ? '<span class="badge care">Health</span>' : ''}
       ${p.live_check.changed_since_frozen ? '<span class="badge warn">Edited</span>' : ''}
       ${retracted(p).length ? '<span class="badge care" title="Cites a retracted paper">Retracted source</span>' : ''}
+      ${p.protection ? `<span class="badge care" title="New accounts cannot edit it directly or their edits wait for review">${esc(protectionLabel(p))}</span>` : ''}
       ${reviewed(p) ? `<span class="badge done">✓ ${Store.shared ? 'You reviewed' : 'Reviewed'}</span>` : ''}${hasDraft(p) ? `<span class="badge draft">${reviewed(p) ? 'Unsaved' : 'Draft'}</span>` : ''}
       ${groupBadges(p)}</span></button></li>`;
   }).join('') || '<li class="small empty-list">No articles match. Try clearing search or filters, or turning off “Adds a replication only”.</li>';
@@ -693,6 +715,7 @@ function show(id, focus) {
       <button type="button" class="linklike small tour-start" id="tour-start">Tour this card</button>
     </div>
     <p class="rev-warn" id="rev-warn" ${lc.changed_since_frozen ? '' : 'hidden'}>⚠ Edited since ${snapDate}. <a href="${esc(pg.diff_url)}" target="_blank" rel="noopener">Check diff ↗</a> before acting.</p>
+    ${protectionNote(p)}
     ${fl.blp ? '<p class="care-note"><strong>Living person:</strong> findings are about studies, not people (<a href="https://en.wikipedia.org/wiki/Wikipedia:Biographies_of_living_persons" target="_blank" rel="noopener">WP:BLP</a>).</p>' : ''}
     ${fl.medrs ? '<p class="care-note"><strong>Health / medical:</strong> single studies and replications are usually not enough (<a href="https://en.wikipedia.org/wiki/Wikipedia:Identifying_reliable_sources_(medicine)" target="_blank" rel="noopener">WP:MEDRS</a>).</p>' : ''}
     ${retractionBlock(p)}${cardBody(p)}${otherFixesBlock(p)}${Store.shared ? '<section class="group" id="group" aria-labelledby="group-h" hidden></section>' : ''}${decisionBlock(p, rec, draftGet(id))}`;

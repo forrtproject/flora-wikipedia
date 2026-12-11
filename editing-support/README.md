@@ -62,6 +62,14 @@ list, and the site's Retractions filter finds them. A data refresh pins a new Re
 Watch file and reruns the retraction audit alongside the FLoRA audit (see
 [`../search/README.md`](../search/README.md#retraction-audit-english)).
 
+Page protection is checked live at every site build with
+[`../protection/check_protection.py`](../protection/) (one MediaWiki API request per 50
+pages; cached in `protection.json` in the run folder, which is used for any page whose
+check fails). Cards of protected pages say who can edit the article and point new
+accounts to an edit request on the talk page; pages with pending-changes protection say
+that edits wait for review. Unprotected pages show nothing. The list badge and the
+"Extra care" filter find protected pages.
+
 | Step | Script | Output (under `runs/edit-prototype-en/`) | Network |
 |---|---|---|---|
 | Screen and select articles (outcome-blind strata) | `select_pages.py` | `packet_features.csv`, `selection.json` | none |

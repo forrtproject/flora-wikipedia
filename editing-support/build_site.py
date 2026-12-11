@@ -15,6 +15,7 @@ import pathlib
 import re
 import shutil
 import subprocess
+import sys
 import zipfile
 
 from common import ROOT, RUN, dump_json, load_json, load_packets, retractions_on_page, wikitext
@@ -22,7 +23,11 @@ from review_snippets import snippets as review_snippets
 from validate import check
 from write_about import about_md
 
+sys.path.insert(0, str(ROOT.parent / 'protection'))
+import check_protection  # noqa: E402
+
 HERE = pathlib.Path(__file__).resolve().parent
+PROTECTION_CACHE = RUN / 'protection.json'
 ROUTE_LABEL = {k: 'Claude' for k in ('claude', 'claude_ft', 'claude_v4', 'claude_v41', 'claude_v5a', 'claude_v5b',
                                      'claude_v6a', 'claude_v6b')}
 ROUTE_LABEL.update(codex='Codex', agy='Gemini', agy_v6a='Gemini', agy_v6b='Gemini', orchestrator='Claude')
@@ -400,6 +405,34 @@ def build_pages(items, assignment=None):
     return list(pages.values())
 
 
+def page_protection(page_ids, fetch=None):
+    """Current edit and pending-changes protection of each page, checked live at every build
+    (protection/check_protection.py). A page whose check fails keeps its last cached result.
+    Returns {page_id: protection}; unprotected pages are left out, so cards show protection only when there is some."""
+    cache = load_json(PROTECTION_CACHE, {}) or {}
+    entries = [dict(input_page_id=str(p), input_title='') for p in dict.fromkeys(page_ids)]
+    rows = check_protection.check(entries, fetch or check_protection.make_fetch('en'))
+    failed = [r['page_id'] for r in rows if r['check_status'] == 'error']
+    if failed:
+        print(f'Protection check failed for {len(failed)} pages; using the last cached result where there is one.')
+    for r in rows:
+        if r['check_status'] != 'error':
+            cache[r['page_id']] = {k: r[k] for k in ('check_status', 'edit_level', 'edit_expiry', 'pending_changes_level',
+                                                     'pending_changes_expiry', 'checked_at')}
+    dump_json(PROTECTION_CACHE, cache)
+    out = {}
+    for pid in page_ids:
+        r = cache.get(str(pid))
+        if not r or r['check_status'] != 'ok':
+            continue
+        if r['edit_level']:
+            out[pid] = dict(kind='edit', level=r['edit_level'], expiry=r['edit_expiry'], checked_at=r['checked_at'])
+        elif r['pending_changes_level']:
+            out[pid] = dict(kind='pending_changes', level=r['pending_changes_level'],
+                            expiry=r['pending_changes_expiry'], checked_at=r['checked_at'])
+    return out
+
+
 def counts(cards, pages=None):
     def tally(f):
         out = {}
@@ -419,6 +452,7 @@ def counts(cards, pages=None):
         no_change_flagged=sum(c.get('judgement_basis') == 'replication_bears_on_claim' for c in cards),
         no_change_tier=tally(lambda c: c.get('no_change_tier', 'n/a')),
         pages_with_adjacent=sum(bool(p['adjacent']) for p in pages or []),
+        pages_protected=sum(bool(p.get('protection')) for p in pages or []),
         pages_citing_retracted=sum(any(r['kind'] == 'retraction' for r in p['retractions']) for p in pages or []),
         pages_with_retracted_flora_study=sum(any(r['kind'] == 'retraction' and r['role'] == 'flora' for r in p['retractions'])
                                              for p in pages or []),
@@ -778,6 +812,12 @@ def main():
         ccards = [c for c in ccards if c['pageid'] in keep]
         compare = dict(label=a.compare_label, base_label=a.base_label, pages=build_pages(ccards, ca),
                        counts=counts(ccards, build_pages(ccards, ca)))
+    protection = page_protection([p['page_id'] for p in pages + (compare['pages'] if compare else [])])
+    for p in pages + (compare['pages'] if compare else []):
+        if p['page_id'] in protection:
+            p['protection'] = protection[p['page_id']]
+    if compare:
+        compare['counts']['pages_protected'] = sum(bool(p.get('protection')) for p in compare['pages'])
     sources, unlabelled = source_labels(cards + (ccards if compare else []), fetch=a.fetch_labels)
     for c in cards + (ccards if compare else []):  # sources the evidence cache has no authors for: use the label cache
         for src in [c['original'], *c['replications']]:
