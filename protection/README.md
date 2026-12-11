@@ -28,14 +28,20 @@ anyway, and the exit code is 1.
 
 ## Result
 
-Protection changes over time, so the table is valid only at its `checked_at` time. 
-The most important column for the edevents is `new_accounts_can_edit`. 
+Protection changes over time, so the table is valid only at its `checked_at` time.
+The most important column for the edit-a-thons is `new_accounts_can_edit`.
 
 | Value | Meaning | What a new account does |
 |---|---|---|
 | `yes` | No edit protection | Edit the article directly |
 | `yes, held for review` | Pending changes or flagged revisions: the edit is saved but is not shown to readers until a reviewer accepts it | Edit directly and expect a delay |
 | `no` | Edit protection | Propose the change on the article's talk page with an edit request |
+
+`no` for semi-protection (`edit_level` `autoconfirmed`) lasts only until the account is
+4 days old with 10 edits. Organisers can also ask for participants' accounts to be given
+the *confirmed* right at
+[Wikipedia:Requests for permissions/Confirmed](https://en.wikipedia.org/wiki/Wikipedia:Requests_for_permissions/Confirmed),
+which lets them edit semi-protected articles straight away.
 
 **Columns:**
 
